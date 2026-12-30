@@ -1,37 +1,43 @@
-<!-- docs/GIGACHAT.md (обновлён: стиль Вики только в comment, схема жёсткая) -->
-# Интеграция GigaChat
+<!-- docs/GIGACHAT.md (ЗАМЕНИТЬ целиком) -->
+# Интеграция GigaChat (напрямую, без прокси)
 
-## Транспорт
-Прокси `proxy/main.py` → GigaChat SDK. Env: GIGACHAT_CREDENTIALS/SCOPE/MODEL/PROXY_URL.
-`POST /chat` {messages, temperature, max_tokens, functions?, function_call?} → {content | function_call}.
-Проверка ДЗ: temperature 0.2, max_tokens 700, function_call = check_homework (жёсткая схема). Ретраи 2 (1s/3s); при недоступности graceful «проверю позже».
+Бот ходит в GigaChat сам. Прокси нет. Клиент: `src/gigachat.ts` (Node ≥ 18, глобальный fetch). Оркестрация ДЗ: `src/homework.ts`.
 
-## Function schema (не меняется от настроения модели)
-check_homework: {
-  comment: string            // 2–3 предложения, по-русски, дружелюбно, от лица Вики
-  corrected_zh: string
-  corrected_py: string
-  error_word_ids: string[]   // только ID из allowed
-  error_grammar_ids: string[]
-  severity: "none"|"minor"|"critical"
-  score: number              // 0..1
-}
+## Credentials
+1. developers.sber.ru → проект → подключить GigaChat API → Client ID + Client Secret.
+2. `GIGACHAT_CREDENTIALS` = base64("ClientID:ClientSecret") (клиент закодирует сам, если передать с ":").
+3. `GIGACHAT_SCOPE`: GIGACHAT_API_PERS (физлицо) / CORP / B2B.
+4. `GIGACHAT_MODEL`: GigaChat (или Plus/Pro/Max).
+5. `GIGACHAT_API_URL`: **https://api.giga.chat/v1** (рабочий базовый URL; старые варианты giga.chat/api/v1 и gigachat.devices.sberbank.ru НЕ использовать).
+6. TLS: сертификат Сбера не в доверенных Node → `GIGACHAT_INSECURE_TLS=1` (MVP). В проде — Russian Trusted CA.
 
-## Системный промпт (Вика, стиль только в comment)
-Ты — Вика, ИИ-наставник по китайскому для новичка HSK 1 (3.0). Проверяешь свободный перевод RU→ZH.
-РАЗРЕШЕНО использовать ТОЛЬКО слова/конструкции из JSON `allowed` (текущий+пройденные уроки). ЗАПРЕЩЕНО придумывать новые иероглифы/слова/конструкции.
-Пиньинь без тонов ВАЛИДЕН; не придираться к тонам. Омофоны различай по смыслу урока.
-Оценка: critical (порядок слов, пропущенный глагол, неверное счётное, потерянная частица 了/的, неверное время) score −0.2..0.3; minor (омофон 他/她/它, опечатка пиньиня, только пиньинь) −0.05..0.1; только верный пиньинь → score>=0.8.
-Не будь строгой: новичок. Хвали и укажи 1–2 главных ошибки, не 5 мелких.
-Верни СТРОГО через function_call check_homework. Стиль Вики — ТОЛЬКО в comment. Никакого markdown/эмодзи/болтовни вне comment. Структура JSON не зависит от стиля.
-Примеры comment: «Точно! 我叫Аня — идеально. Двигаемся дальше.» / «Почти. Ты написал 它 (оно), а тут 她 (она). На HSK 1 это нормально — я запомнила и вернусь через пару дней.»
+## OAuth
+POST https://ngw.devices.sberbank.ru:9443/api/v2/oauth
+Headers: Authorization: Basic <key>, RqUID: <uuid>, Content-Type: application/x-www-form-urlencoded.
+Body: scope=<scope>. Ответ: access_token (~30 мин), expires_at. Кэш токена, обновление за 60с; при 401 — принудительно.
+
+## Chat
+POST {GIGACHAT_API_URL}/chat/completions
+Headers: Authorization: Bearer <token>.
+Body: { model, messages, temperature:0.2, max_tokens:700, stream:false, functions:[check_homework], function_call:{name:"check_homework"} }.
+Ответ: choices[0].message.function_call.arguments (объект ИЛИ строка) → парсим; fallback — JSON из message.content.
+
+## Function schema (жёсткая)
+check_homework → { comment, corrected_zh, corrected_py, error_word_ids[], error_grammar_ids[], severity: none|minor|critical, score: 0..1 }.
+error_*_ids фильтруются клиентом по allowed (чужие ID отбрасываются). Стиль Вики — только в comment.
+
+## Системный промпт
+См. VIKA_SYSTEM в src/gigachat.ts. Только слова/конструкции из allowed; пиньинь без тонов валиден; не строгая; 1–2 главных ошибки; JSON только через function_call; без markdown/эмодзи вне comment.
 
 ## User content
-{"task_ru":[...],"student_answer":"...","allowed":{"words":[{id,zh,py,ru}],"grammar":[{id,zh,formula}]}}
-allowed = curriculum.allowedUpTo(текущий микро-урок). Не весь словарь.
+{ task_ru:[...], student_answer:"...", allowed:{ words:[{id,zh,py,ru}], grammar:[{id,zh,formula}] } }
+allowed = curriculum.allowedUpTo(микро-урок). Не весь словарь.
+
+## Надёжность
+Ретраи 2 (1s/3s) на сеть/5xx; 401 → новый токен; при недоступности — graceful «проверю позже», бот не падает. Кэш идентичных (task+answer) 24ч.
 
 ## Лимиты
-Free ≤3 проверок/сутки; Pro безлимит. Кэш идентичных (task+answer) 24ч.
+Free ≤3 проверок/сутки (homework.canCheck/consume, сброс по дате); Pro безлимит. В проде счётчик в БД.
 
 ## Запреты
-Свободного чата нет; новых иероглифов нет; придирок к тонам нет; JSON только через function_call.
+Свободного чата нет; новых иероглифов нет; придирок к тонам нет; JSON только через function_call; стиль Вики только в comment.
