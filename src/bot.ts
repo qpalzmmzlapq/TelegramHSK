@@ -180,6 +180,7 @@ async function showSrsQuestion(ctx: Context, scope: "WU" | "SF", step: string): 
 async function renderWarmup(ctx: Context, u: UserRow): Promise<void> {
   const due = dueItems(db, u.tg_id, 3);
   if (due.length === 0) {
+    setUser(u.tg_id, { step: "wd" });
     await replyHtml(ctx, V(ctx, "warmup_none"), nextIkb(BTN.next));
     return;
   }
@@ -455,7 +456,7 @@ async function onNext(ctx: Context): Promise<void> {
   const u = ensureUser(uid(ctx));
   const st = u.state;
   const step = u.step;
-  if (st === "WARMUP" && step === "wd") {
+  if (st === "WARMUP" && (step === "wd" || step === "w0")) {
     setUser(u.tg_id, { state: "DIALOGUE", step: "d0" });
     return renderDialogue(ctx, u);
   }
