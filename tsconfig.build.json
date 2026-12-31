@@ -1,0 +1,10 @@
+// tsconfig.build.json — сборка (npm run build): только src → dist
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src"]
+}
