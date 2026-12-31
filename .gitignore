@@ -7,6 +7,5 @@ dist/
 *.db
 *.db-journal
 *.db-wal
-assets/audio/*.mp3
 .DS_Store
 *.log

@@ -60,13 +60,13 @@ export function nextIkb(label: string, cb = "n:next"): InlineKeyboard {
 
 export function goalIkb(): InlineKeyboard {
   const k = new InlineKeyboard();
-  k.text("Туризм", "g:travel").text("Работа", "g:work").row();
-  k.text("Учёба", "g:study").text("Для себя", "g:self").row();
+  k.text("✈️ Туризм", "g:travel").text("💼 Работа", "g:work").row();
+  k.text("📚 Учёба", "g:study").text("🌱 Для себя", "g:self").row();
   return k;
 }
 
 export function levelIkb(): InlineKeyboard {
-  return new InlineKeyboard().text("С нуля", "l:zero").text("Уже знаю базу", "l:base");
+  return new InlineKeyboard().text("🐣 С нуля", "l:zero").text("💪 Уже знаю базу", "l:base");
 }
 
 export function toneIkb(): InlineKeyboard {

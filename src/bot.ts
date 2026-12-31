@@ -5,13 +5,13 @@ import { db, nowIso } from "./db.js";
 import { dueItems, answer as srsAnswer, addError, kindOf } from "./srs.js";
 import { runHomework } from "./homework.js";
 import {
-  esc, hash, rotate, pickN, wordCard, grammarCard, lessonHeader,
+  esc, hash, rotate, pickN, grammarCard, lessonHeader,
   optionsIkb, nextIkb, goalIkb, levelIkb, toneIkb,
 } from "./ui.js";
 import { sendAudio } from "./audio.js";
 import { BOT_PROFILE, BTN, vika } from "./data/bot/copy.js";
 import { MICRO, microById, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo, type W } from "./data/bot/curriculum.js";
-import { CONTENT, GOALS, GRAMMAR_EX, PLACEMENT_WORDS, TONE_PY, type Goal } from "./data/bot/lessons_content.js";
+import { CONTENT, GOALS, GRAMMAR_EX, PLACEMENT_WORDS, TONE_PY, TONE_ZH, type Goal } from "./data/bot/lessons_content.js";
 import {
   ensureUser, getUser, setUser, firstIncomplete, markCompleted, markParentsCompleted,
   startLesson, hwCanCheck, hwConsume, progressStats, GOAL_LABEL, LESSON_STATES, type UserRow,
@@ -66,6 +66,14 @@ function grammarOptions(refId: string): { opts: string[]; correct: number } {
   return { opts: rotate(base, order), correct: (4 - order) % 4 };
 }
 
+/** Варианты иероглифами: «как по-китайски: …?» (производство, как в домашке). refId — без префикса «w». */
+function wordOptionsZh(refId: string): { opts: string[]; correct: number } {
+  const w = WORD_INDEX["w" + refId];
+  const base = [w[0], ...pickN(ALL_WORDS.filter((x) => x[0] !== w[0] && x[2] !== w[2]), 3, refId + "zh").map((x) => x[0])];
+  const order = hash(refId + "z") % 4;
+  return { opts: rotate(base, order), correct: (4 - order) % 4 };
+}
+
 function placementOptions(q: number): { opts: string[]; correct: number; word: W } {
   const zh = PLACEMENT_WORDS[q];
   const word = ALL_WORDS.find((w) => w[0] === zh) ?? [zh, "", "?"];
@@ -110,15 +118,16 @@ async function renderZero(ctx: Context, u: UserRow): Promise<void> {
   const st = u.step ?? "z0";
   if (st === "z0") {
     await replyHtml(ctx, `${V(ctx, "zero")}\n\n${V(ctx, "zero_card")}`);
-    for (let i = 0; i < TONE_PY.length; i++) {
-      await sendAudio(ctx, TONE_PY[i], `Слог «ма», тон ${i + 1}`, `Слог «ма», тон ${i + 1}`);
+    for (let i = 0; i < TONE_ZH.length; i++) {
+      await sendAudio(ctx, TONE_ZH[i], `🔊 Аудио не загрузилось: слог «ма», тон ${i + 1} (${TONE_PY[i]})`,
+        `Слог «ма», тон ${i + 1} (${TONE_PY[i]})`);
     }
     await replyHtml(ctx, "Понял(а)? Проверим на слух.", nextIkb("Поехали", "z:0:0"));
   } else if (st.startsWith("zq:")) {
     const i = parseInt(st.split(":")[1], 10);
     const seq = zeroSeq(u.tg_id);
     await replyHtml(ctx, `${V(ctx, "tone_test")} (${i + 1}/5)`);
-    await sendAudio(ctx, TONE_PY[seq[i]], "«ма» (аудио недоступно)", "Слог «ма»");
+    await sendAudio(ctx, TONE_ZH[seq[i]], `🔊 Аудио не загрузилось: слог «ма» (${TONE_PY[seq[i]]})`, "Слог «ма»");
     await replyHtml(ctx, "Какой тон?", toneIkb());
   } else if (st === "zp") {
     await replyHtml(ctx, V(ctx, "kb_note"));
@@ -145,8 +154,9 @@ async function onTone(ctx: Context, idxStr: string): Promise<void> {
     await renderZero(ctx, getUser(u.tg_id)!);
   } else {
     await replyHtml(ctx, V(ctx, "tone_fail", { score: sc }));
-    for (let i2 = 0; i2 < TONE_PY.length; i2++) {
-      await sendAudio(ctx, TONE_PY[i2], `Тон ${i2 + 1}: «ма»`, `Тон ${i2 + 1}`);
+    for (let i2 = 0; i2 < TONE_ZH.length; i2++) {
+      await sendAudio(ctx, TONE_ZH[i2], `🔊 Аудио не загрузилось: тон ${i2 + 1} (${TONE_PY[i2]})`,
+        `Тон ${i2 + 1} (${TONE_PY[i2]})`);
     }
     await replyHtml(ctx, "Повторим?", nextIkb("Попробовать ещё раз", "z:0:0"));
   }
@@ -192,35 +202,124 @@ async function renderWarmup(ctx: Context, u: UserRow): Promise<void> {
 
 // ---------- урок: DIALOGUE / THEORY / PRACTICE / HOMEWORK ----------
 
+// ---------- урок: DIALOGUE (слушаем → проверяем внимание) ----------
+
+const DQ_OPTIONS = ["А", "Б", "Оба по очереди", "Никто"];
+
+/** Детерминированная реплика, которую говорит ровно один спикер (вопрос «кто говорит»). */
+function dialogueCheck(lines: { speaker: string; zh: string; py: string }[]) {
+  const byText = new Map<string, Set<string>>();
+  for (const l of lines) {
+    const e = byText.get(l.zh) ?? new Set<string>();
+    e.add(l.speaker);
+    byText.set(l.zh, e);
+  }
+  const cands = lines.filter((l) => byText.get(l.zh)!.size === 1);
+  if (cands.length === 0) return null;
+  const line = cands[hash(lines.map((x) => x.speaker + x.zh).join("|")) % cands.length];
+  return { zh: line.zh, py: line.py, speaker: line.speaker, correct: line.speaker === "А" ? 0 : 1 };
+}
+
 async function renderDialogue(ctx: Context, u: UserRow): Promise<void> {
   const m = microById(u.micro_id!);
   if (!m) return;
   const c = CONTENT[u.micro_id!];
   const goal = (GOALS.includes(u.goal as Goal) ? u.goal : "self") as Goal;
   const lines = c.dialogue[goal];
+  if ((u.step ?? "d:0") === "d:q") {
+    await replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
+    return;
+  }
   await replyHtml(ctx, `${lessonHeader(m)}\n\n${V(ctx, "dialogue")}`);
+  await replyHtml(ctx, lines.map((l) => `<b>${l.speaker}:</b> ${l.zh}\n<code>${l.py}</code>\n${l.ru}`).join("\n\n"));
   for (const l of lines) {
-    const cap = `<b>${l.speaker}:</b> ${l.zh}\n<code>${l.py}</code>\n${l.ru}`;
-    await sendAudio(ctx, l.zh, cap, cap);
+    await sendAudio(ctx, l.zh, `🔊 Аудио не загрузилось: ${l.zh} (<code>${l.py}</code>)`,
+      `<b>${l.speaker}:</b> ${l.zh} <code>${l.py}</code>`);
+  }
+  const q = dialogueCheck(lines);
+  if (q) {
+    await replyHtml(ctx, V(ctx, "dq", { zh: q.zh, py: q.py }),
+      optionsIkb(DQ_OPTIONS, (o) => `a:DQ:0:${o}`));
+    return;
+  }
+  setUser(u.tg_id, { step: "d:q" });
+  await replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
+}
+
+// ---------- урок: THEORY (правило → сразу проверка → слова → проверка) ----------
+
+function wordQuizRefs(m: { id: string; words: [string, string, string][] }): string[] {
+  if (m.words.length === 0) return [];
+  const n = Math.min(2, m.words.length);
+  return pickN(m.words, n, m.id + "wz").map((w) => w[0]);
+}
+
+async function theoryDone(ctx: Context): Promise<void> {
+  await replyHtml(ctx, V(ctx, "theory_done"), nextIkb(BTN.next));
+}
+
+async function renderTheoryStep(ctx: Context, u: UserRow): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const step = u.step ?? "t:d";
+  if (step === "t:v") return renderTheoryWords(ctx, u);
+  if (step.startsWith("tw:")) {
+    const i = parseInt(step.slice(3), 10);
+    return renderWordQuiz(ctx, u, i);
+  }
+  if (step.startsWith("t:")) {
+    const gidx = parseInt(step.slice(2), 10);
+    if (gidx < m.grammar.length) return renderRule(ctx, u, gidx, gidx === 0);
+    return theoryDone(ctx);
+  }
+  // t:d / legacy "t0" / неизвестное — теория показана, идём дальше
+  return theoryDone(ctx);
+}
+
+async function renderRule(ctx: Context, u: UserRow, gidx: number, first: boolean): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const g = m.grammar[gidx];
+  const ex = GRAMMAR_EX[g.id];
+  if (first) {
+    await replyHtml(ctx, `${lessonHeader(m)}\n\n${V(ctx, "theory")}`);
+  }
+  await replyHtml(ctx, `${V(ctx, "rule", { formula: g.formula })} <i>(${gidx + 1}/${m.grammar.length})</i>\n\n${grammarCard(g)}`);
+  if (ex) {
+    await replyHtml(ctx, `${V(ctx, "example", { example: ex.correct })}\n<code>${ex.correct}</code>`);
+    const { opts } = grammarOptions(g.id);
+    await replyHtml(ctx, V(ctx, "gq"), optionsIkb(opts, (o) => `a:TG:${gidx}:${o}`));
+    return;
   }
   await replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
 }
 
-async function renderTheory(ctx: Context, u: UserRow): Promise<void> {
+async function renderTheoryWords(ctx: Context, u: UserRow): Promise<void> {
   const m = microById(u.micro_id!);
   if (!m) return;
-  await replyHtml(ctx, `${lessonHeader(m)}\n\n${V(ctx, "theory")}`);
-  for (const g of m.grammar) {
-    const ex = GRAMMAR_EX[g.id];
-    await replyHtml(ctx, `${V(ctx, "rule", { formula: g.formula })}\n\n${grammarCard(g)}`);
-    if (ex) await replyHtml(ctx, `${V(ctx, "example", { example: ex.correct })}\n<code>${ex.correct}</code>`);
+  if (m.words.length === 0) {
+    setUser(u.tg_id, { step: "t:d" });
+    return theoryDone(ctx);
   }
   await replyHtml(ctx, V(ctx, "vocab"));
-  for (const [zh, py, ru] of m.words) {
-    const card = wordCard({ zh, py, ru });
-    await sendAudio(ctx, zh, card, card);
+  await replyHtml(ctx, m.words.map(([zh, py, ru]) => `<b>${zh}</b>  <code>${py}</code>\n${ru}`).join("\n\n"));
+  for (const [zh, py] of m.words) {
+    await sendAudio(ctx, zh, `🔊 Аудио не загрузилось: ${zh} (<code>${py}</code>)`, zh);
   }
-  await replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
+  setUser(u.tg_id, { step: "tw:0" });
+  return renderWordQuiz(ctx, u, 0);
+}
+
+async function renderWordQuiz(ctx: Context, u: UserRow, i: number): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const refs = wordQuizRefs(m);
+  const ref = refs[i];
+  if (!ref) return theoryDone(ctx);
+  const w = WORD_INDEX["w" + ref];
+  const { opts } = wordOptionsZh(ref);
+  await replyHtml(ctx, `${V(ctx, "wq", { ru: w[2] })} (${i + 1}/${refs.length})`,
+    optionsIkb(opts, (o) => `a:TW:${i}:${o}`));
 }
 
 async function renderPractice(ctx: Context, u: UserRow, i: number): Promise<void> {
@@ -228,7 +327,7 @@ async function renderPractice(ctx: Context, u: UserRow, i: number): Promise<void
   if (i <= 2) {
     const li = c.listening[i];
     await replyHtml(ctx, `${V(ctx, "listening")} (${i + 1}/3)`);
-    await sendAudio(ctx, li.audio_zh, "🔇 аудио недоступно: " + li.audio_zh, "🔊");
+    await sendAudio(ctx, li.audio_zh, `🔊 Аудио не загрузилось: ${li.audio_zh} (<code>${li.py}</code>)`, li.audio_zh);
     await replyHtml(ctx, "Что ты услышал?", optionsIkb(li.options_ru, (o) => `a:${u.micro_id}:L${i}:${o}`));
   } else {
     const bi = c.builder[i - 3];
@@ -270,10 +369,11 @@ async function handleErrors(ctx: Context): Promise<void> {
 async function endLesson(ctx: Context, u: UserRow): Promise<void> {
   markCompleted(u.tg_id, u.micro_id!);
   const title = microById(u.micro_id!)?.title_ru ?? u.micro_id ?? "";
+  const words = microById(u.micro_id!)?.words.length ?? 0;
   const next = firstIncomplete(u.tg_id, u.goal ?? "self");
   setUser(u.tg_id, { state: "PROGRESS", micro_id: null, step: null });
   if (next) {
-    await replyHtml(ctx, V(ctx, "lesson_done", { micro: title }),
+    await replyHtml(ctx, V(ctx, "lesson_done", { micro: title, words }),
       ikb([BTN.new_lesson, "n:next"], [BTN.errors, "e:go"]));
   } else {
     await replyHtml(ctx, V(ctx, "all_done"), menu);
@@ -362,7 +462,7 @@ async function renderStep(ctx: Context, u: UserRow): Promise<void> {
       if (step === "wd") return replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
       return showSrsQuestion(ctx, "WU", step ?? "");
     case "DIALOGUE": return renderDialogue(ctx, u);
-    case "THEORY": return renderTheory(ctx, u);
+    case "THEORY": return renderTheoryStep(ctx, u);
     case "PRACTICE": {
       if (step === "pd") return replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
       const i = parseInt((step ?? "pr:0").split(":")[1], 10);
@@ -457,14 +557,24 @@ async function onNext(ctx: Context): Promise<void> {
   const st = u.state;
   const step = u.step;
   if (st === "WARMUP" && (step === "wd" || step === "w0")) {
-    setUser(u.tg_id, { state: "DIALOGUE", step: "d0" });
+    setUser(u.tg_id, { state: "DIALOGUE", step: "d:0" });
     return renderDialogue(ctx, u);
   }
   if (st === "DIALOGUE") {
-    setUser(u.tg_id, { state: "THEORY", step: "t0" });
-    return renderTheory(ctx, u);
+    setUser(u.tg_id, { state: "THEORY", step: "t:0" });
+    return renderTheoryStep(ctx, getUser(u.tg_id)!);
   }
   if (st === "THEORY") {
+    // «Идём дальше» здесь бывает на t:d (теория завершена) и на правиле без проверки
+    if (step && step.startsWith("t:")) {
+      const gidx = parseInt(step.slice(2), 10);
+      const m = microById(u.micro_id!);
+      if (!m) return;
+      const g = m.grammar[gidx];
+      if (g && GRAMMAR_EX[g.id]) return; // проверка правила на экране — «дальше» не место
+      setUser(u.tg_id, { step: gidx + 1 < m.grammar.length ? `t:${gidx + 1}` : "t:v" });
+      return renderTheoryStep(ctx, getUser(u.tg_id)!);
+    }
     setUser(u.tg_id, { state: "PRACTICE", step: "pr:0" });
     await replyHtml(ctx, V(ctx, "practice"));
     return renderPractice(ctx, u, 0);
@@ -538,6 +648,72 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
       await placementQuestion(ctx, q + 1);
     } else {
       await placementDone(ctx, getUser(tg)!, score);
+    }
+    return;
+  }
+
+  // --- проверки внутри урока ---
+
+  if (scope === "DQ") {
+    // «кто говорит» после диалога
+    const c = CONTENT[u.micro_id!];
+    const goal = (GOALS.includes(u.goal as Goal) ? u.goal : "self") as Goal;
+    const q = dialogueCheck(c.dialogue[goal]);
+    if (!q) {
+      setUser(tg, { step: "d:q" });
+      return replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
+    }
+    const ok = opt === q.correct;
+    await replyHtml(ctx, V(ctx, ok ? "dq_ok" : "dq_wrong", { speaker: q.speaker, zh: q.zh, py: q.py }));
+    setUser(tg, { step: "d:q" });
+    await replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
+    return;
+  }
+
+  if (scope === "TG") {
+    // проверка правила в теории
+    const gidx = parseInt(item, 10);
+    const m = microById(u.micro_id!);
+    const g = m?.grammar[gidx];
+    if (!m || !g) return;
+    const ex = GRAMMAR_EX[g.id];
+    const { correct } = grammarOptions(g.id);
+    const ok = opt === correct;
+    if (!ok) srsAnswer(db, tg, "grammar", g.id, false, u.micro_id!);
+    await replyHtml(ctx, ok ? V(ctx, "praise", { answer: ex?.correct ?? g.formula })
+      : V(ctx, "wrong", { right: ex?.correct ?? g.formula }));
+    if (gidx + 1 < m.grammar.length) {
+      setUser(tg, { step: `t:${gidx + 1}` });
+      await renderRule(ctx, getUser(tg)!, gidx + 1, false);
+    } else {
+      setUser(tg, { step: "t:v" });
+      await renderTheoryWords(ctx, getUser(tg)!);
+    }
+    return;
+  }
+
+  if (scope === "TW") {
+    // проверка слов урока
+    const i = parseInt(item, 10);
+    const m = microById(u.micro_id!);
+    if (!m) return;
+    const refs = wordQuizRefs(m);
+    const ref = refs[i];
+    if (!ref) {
+      setUser(tg, { step: "t:d" });
+      return theoryDone(ctx);
+    }
+    const w = WORD_INDEX["w" + ref];
+    const { correct } = wordOptionsZh(ref);
+    const ok = opt === correct;
+    if (!ok) srsAnswer(db, tg, "word", "w" + ref, false, u.micro_id!);
+    await replyHtml(ctx, ok ? V(ctx, "praise", { answer: w[0] }) : V(ctx, "wrong", { right: w[0] }));
+    if (i + 1 < refs.length) {
+      setUser(tg, { step: `tw:${i + 1}` });
+      await renderWordQuiz(ctx, getUser(tg)!, i + 1);
+    } else {
+      setUser(tg, { step: "t:d" });
+      await theoryDone(ctx);
     }
     return;
   }
