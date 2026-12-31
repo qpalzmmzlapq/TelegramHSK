@@ -84,11 +84,13 @@ for (const m of MICRO) {
     if (it.expected_zh && segment(it.expected_zh, words, maxLen, `${id} homework[${i}]`) === null) { /* err внутри */ }
   });
 
-  // grammarEx: на каждую грамматику урока
+  // grammarEx: на каждую грамматику урока + объяснение в curriculum
   for (const g of m.grammar) {
+    if (!g.explain || g.explain.trim().length < 40) err(`${id}: ${g.id} — нет объяснения правила (explain)`);
     const ex = GRAMMAR_EX[g.id];
     if (!ex) { err(`${id}: нет grammarEx для ${g.id}`); continue; }
     if (ex.wrong.length !== 3) err(`${id}: ${g.id} wrong — ${ex.wrong.length} (нужно 3)`);
+    if (ex.wrong.includes(ex.correct)) err(`${id}: ${g.id} wrong дублирует correct`);
     if (segment(ex.correct, words, maxLen, `${id} grammarEx ${g.id} correct`) === null) { /* err внутри */ }
     ex.wrong.forEach((w, wi) => { if (segment(w, words, maxLen, `${id} grammarEx ${g.id} wrong[${wi}]`) === null) { /* err внутри */ } });
   }
