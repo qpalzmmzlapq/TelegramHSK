@@ -29,15 +29,14 @@ function cachedFileId(key: string): string | undefined {
 /**
  * Отправить аудио для текста (fallbackText — если файл/сеть недоступны, caption — подпись к аудио).
  * 1) audio_cache: key → file_id; 2) локальный assets/audio/<sha1>.mp3 → InputFile → сохранить file_id;
- * 3) иначе текстовый fallback. Урок никогда не рвётся.
+ * 3) иначе текстовый fallback. Урок никогда не рвётся. Возвращает сообщение (для удаления при переходе).
  */
-export async function sendAudio(ctx: Context, text: string, fallbackText?: string, caption?: string): Promise<void> {
+export async function sendAudio(ctx: Context, text: string, fallbackText?: string, caption?: string): Promise<{ message_id: number; chat: { id: number } } | undefined> {
   const key = keyOf(text);
   try {
     const fid = cachedFileId(key);
     if (fid) {
-      await ctx.replyWithAudio(fid, caption ? { caption, parse_mode: "HTML" } : undefined);
-      return;
+      return await ctx.replyWithAudio(fid, caption ? { caption, parse_mode: "HTML" } : undefined);
     }
     const p = audioPath(text);
     if (existsSync(p) && statSync(p).size > 512) {
@@ -47,10 +46,11 @@ export async function sendAudio(ctx: Context, text: string, fallbackText?: strin
         db.prepare("INSERT OR REPLACE INTO audio_cache (key, file_id, created_at) VALUES (?, ?, ?)")
           .run(key, fileId, nowIso());
       }
-      return;
+      return res;
     }
   } catch {
     // сеть/Telegram недоступны — падаем в fallback
   }
-  if (fallbackText) await ctx.reply(fallbackText, { parse_mode: "HTML" });
+  if (fallbackText) return await ctx.reply(fallbackText, { parse_mode: "HTML" });
+  return undefined;
 }

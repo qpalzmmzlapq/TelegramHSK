@@ -50,9 +50,27 @@ const replyHtml = (ctx: Context, text: string, markup?: Keyboard | InlineKeyboar
 /**
  * Перерисовать ТЕКУЩЕЕ сообщение (вопрос → фидбек → следующий вопрос — одна карточка,
  * без новых сообщений в чате; старые кнопки при этом исчезают).
- * Ошибка «message is not modified» — тихо; прочие — fallback на новое сообщение.
+ * Аудио текущей карточки при переходе удаляется (иначе телефон начинает воспроизводить
+ * все ранее скачанные подряд). Ошибка «message is not modified» — тихо; прочие — fallback.
  */
+
+// Отправленные аудио-сообщения (в памяти; при рестарте не удаляем — безвредно)
+const audioMsgs = new Map<string, { chatId: number; msgId: number }[]>();
+const trackAudio = (tg: number, msg: { message_id: number; chat: { id: number } } | undefined): void => {
+  if (!msg) return;
+  const k = String(tg);
+  audioMsgs.set(k, [...(audioMsgs.get(k) ?? []), { chatId: msg.chat.id, msgId: msg.message_id }]);
+};
+async function dropAudios(ctx: Context, tg: number): Promise<void> {
+  const k = String(tg);
+  for (const { chatId, msgId } of audioMsgs.get(k) ?? []) {
+    await ctx.api.deleteMessage(chatId, msgId).catch(() => {});
+  }
+  audioMsgs.set(k, []);
+}
+
 const editQ = async (ctx: Context, text: string, markup?: InlineKeyboard): Promise<void> => {
+  await dropAudios(ctx, uid(ctx));
   try {
     await ctx.editMessageText(text, { parse_mode: "HTML", reply_markup: markup });
   } catch (e) {
@@ -104,8 +122,8 @@ async function renderZero(ctx: Context, u: UserRow): Promise<void> {
   if (st === "z0") {
     await replyHtml(ctx, `${V(ctx, "zero")}\n\n${V(ctx, "zero_card")}`);
     for (let i = 0; i < TONE_ZH.length; i++) {
-      await sendAudio(ctx, TONE_ZH[i], `🔊 Аудио не загрузилось: слог «ма», тон ${i + 1} (${TONE_PY[i]})`,
-        `Слог «ма», тон ${i + 1} (${TONE_PY[i]})`);
+      trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[i], `🔊 Аудио не загрузилось: слог «ма», тон ${i + 1} (${TONE_PY[i]})`,
+        `Слог «ма», тон ${i + 1} (${TONE_PY[i]})`));
     }
     await replyHtml(ctx, "Понял(а)? Проверим на слух.", nextIkb("Поехали", "z:0:0"));
   } else if (st.startsWith("zq:")) {
@@ -123,8 +141,11 @@ async function renderToneQuestion(ctx: Context, u: UserRow, edit: boolean): Prom
   const seq = zeroSeq(u.tg_id);
   const text = `${V(ctx, "tone_test")} (${i + 1}/${seq.length})`;
   if (edit) await editQ(ctx, text, toneIkb());
-  else await replyHtml(ctx, text, toneIkb());
-  await sendAudio(ctx, TONE_ZH[seq[i]], `🔊 Аудио не загрузилось: слог «ма» (${TONE_PY[seq[i]]})`, "Слог «ма»");
+  else {
+    await dropAudios(ctx, u.tg_id); // 4 тона с прошлой карточки не должны остаться
+    await replyHtml(ctx, text, toneIkb());
+  }
+  trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[seq[i]], `🔊 Аудио не загрузилось: слог «ма» (${TONE_PY[seq[i]]})`, "Слог «ма»"));
 }
 
 async function onTone(ctx: Context, idxStr: string): Promise<void> {
@@ -146,8 +167,8 @@ async function onTone(ctx: Context, idxStr: string): Promise<void> {
   } else {
     await editQ(ctx, `${fb}\n\n${V(ctx, "tone_fail", { score: sc })}`);
     for (let i2 = 0; i2 < TONE_ZH.length; i2++) {
-      await sendAudio(ctx, TONE_ZH[i2], `🔊 Аудио не загрузилось: тон ${i2 + 1} (${TONE_PY[i2]})`,
-        `Тон ${i2 + 1} (${TONE_PY[i2]})`);
+      trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[i2], `🔊 Аудио не загрузилось: тон ${i2 + 1} (${TONE_PY[i2]})`,
+        `Тон ${i2 + 1} (${TONE_PY[i2]})`));
     }
     await replyHtml(ctx, "Повторим?", nextIkb("Попробовать ещё раз", "z:0:0"));
   }
@@ -195,22 +216,15 @@ async function renderWarmup(ctx: Context, u: UserRow): Promise<void> {
 
 // ---------- урок: DIALOGUE / THEORY / PRACTICE / HOMEWORK ----------
 
-// ---------- урок: DIALOGUE (слушаем → проверяем внимание) ----------
+// ---------- урок: DIALOGUE (диалог = слова урока: новые слова — жирным + список в карточке) ----------
 
-const DQ_OPTIONS = ["А", "Б", "Оба по очереди", "Никто"];
-
-/** Детерминированная реплика, которую говорит ровно один спикер (вопрос «кто говорит»). */
-function dialogueCheck(lines: { speaker: string; zh: string; py: string }[]) {
-  const byText = new Map<string, Set<string>>();
-  for (const l of lines) {
-    const e = byText.get(l.zh) ?? new Set<string>();
-    e.add(l.speaker);
-    byText.set(l.zh, e);
+/** Слова урока в реплике — жирным (по длине, чтобы длинные не ломались короткими). */
+function boldWords(zh: string, words: [string, string, string][]): string {
+  let out = esc(zh);
+  for (const w of [...new Set(words.map((x) => x[0]))].sort((a, b) => b.length - a.length)) {
+    out = out.split(esc(w)).join(`<b>${esc(w)}</b>`);
   }
-  const cands = lines.filter((l) => byText.get(l.zh)!.size === 1);
-  if (cands.length === 0) return null;
-  const line = cands[hash(lines.map((x) => x.speaker + x.zh).join("|")) % cands.length];
-  return { zh: line.zh, py: line.py, speaker: line.speaker, correct: line.speaker === "А" ? 0 : 1 };
+  return out;
 }
 
 async function renderDialogue(ctx: Context, u: UserRow): Promise<void> {
@@ -219,27 +233,53 @@ async function renderDialogue(ctx: Context, u: UserRow): Promise<void> {
   const c = CONTENT[u.micro_id!];
   const goal = (GOALS.includes(u.goal as Goal) ? u.goal : "self") as Goal;
   const lines = c.dialogue[goal];
-  if ((u.step ?? "d:0") === "d:q") {
-    await replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
-    return;
+  // legacy-шаг d:q («кто говорит» больше нет) показываем как начало диалога
+  if (u.step === "d:done") {
+    // слова проверены, осталось только перейти в аудирование (не сломать карточку при /today)
+    return replyHtml(ctx, "✅ Слова урока проверены. Дальше — аудирование 👂", nextIkb("К аудированию →", "q:LS"));
   }
-  await replyHtml(ctx, `${lessonHeader(m)}\n\n${V(ctx, "dialogue")}`);
-  await replyHtml(ctx, lines.map((l) => `<b>${l.speaker}:</b> ${l.zh}\n<code>${l.py}</code>\n${l.ru}`).join("\n\n"));
+  if ((u.step ?? "d:0") !== "d:0" && u.step !== "d:q") {
+    return renderWordQuiz(ctx, u, parseInt((u.step ?? "tw:0").slice(3), 10));
+  }
+  const body = lines.map((l) => `<b>${l.speaker}:</b> ${boldWords(l.zh, m.words)}\n<code>${l.py}</code>\n${l.ru}`).join("\n\n");
+  const words = m.words.length
+    ? `\n\n${V(ctx, "dialogue_words")}\n${m.words.map(([zh, py, ru]) => `<b>${zh}</b>  <code>${py}</code> — ${ru}`).join("\n")}`
+    : "";
+  await replyHtml(
+    ctx,
+    `${V(ctx, "dialogue")}\n\n${body}${words}`,
+    nextIkb(m.words.length ? "Проверить слова →" : "К аудированию →", m.words.length ? "q:TW:0" : "q:LS"),
+  );
   for (const l of lines) {
-    await sendAudio(ctx, l.zh, `🔊 Аудио не загрузилось: ${l.zh} (<code>${l.py}</code>)`,
-      `<b>${l.speaker}:</b> ${l.zh} <code>${l.py}</code>`);
+    trackAudio(u.tg_id, await sendAudio(ctx, l.zh, `🔊 Аудио не загрузилось: ${l.zh} (<code>${l.py}</code>)`,
+      `<b>${l.speaker}:</b> ${l.zh} <code>${l.py}</code>`));
   }
-  const q = dialogueCheck(lines);
-  if (q) {
-    await replyHtml(ctx, V(ctx, "dq", { zh: q.zh, py: q.py }),
-      optionsIkb(DQ_OPTIONS, (o) => `a:DQ:0:${o}`));
-    return;
-  }
-  setUser(u.tg_id, { step: "d:q" });
-  await replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
 }
 
-// ---------- урок: THEORY (правило → сразу проверка → слова → проверка) ----------
+/** Переход в аудирование (новая карточка). */
+async function toListening(ctx: Context, u: UserRow, i = 0): Promise<void> {
+  await dropAudios(ctx, u.tg_id);
+  setUser(u.tg_id, { state: "LISTENING", step: `ls:${i}` });
+  return renderListening(ctx, getUser(u.tg_id)!, i);
+}
+
+// ---------- урок: THEORY (тема+грамматика → правило: формула → объяснение → пример → проверка) ----------
+
+/** Карточка начала урока: тема урока + список грамматик, которые сейчас разберём. */
+async function renderLessonHead(ctx: Context, u: UserRow): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const list = m.grammar.map((g, i) => `${i + 1}. <b>${g.zh}</b> — ${g.ru}`).join("\n");
+  await replyHtml(ctx, `${lessonHeader(m)}\n\n${V(ctx, "theory")}\n\n${list}`, nextIkb("Начнём →", "q:TH"));
+}
+
+/** Теория завершена → диалог. */
+async function toDialogue(ctx: Context, u: UserRow): Promise<void> {
+  await dropAudios(ctx, u.tg_id);
+  setUser(u.tg_id, { state: "DIALOGUE", step: "d:0" });
+  await replyHtml(ctx, V(ctx, "theory_done"));
+  return renderDialogue(ctx, getUser(u.tg_id)!);
+}
 
 function wordQuizRefs(m: { id: string; words: [string, string, string][] }): string[] {
   if (m.words.length === 0) return [];
@@ -247,60 +287,35 @@ function wordQuizRefs(m: { id: string; words: [string, string, string][] }): str
   return pickN(m.words, n, m.id + "wz").map((w) => w[0]);
 }
 
-async function theoryDone(ctx: Context): Promise<void> {
-  await replyHtml(ctx, V(ctx, "theory_done"), nextIkb(BTN.next));
-}
+// ---------- урок: THEORY (тема+грамматика → правило: формула → объяснение → пример → проверка) ----------
 
 async function renderTheoryStep(ctx: Context, u: UserRow): Promise<void> {
   const m = microById(u.micro_id!);
   if (!m) return;
-  const step = u.step ?? "t:d";
-  if (step === "t:v") return renderTheoryWords(ctx, u);
-  if (step.startsWith("tw:")) {
-    const i = parseInt(step.slice(3), 10);
-    return renderWordQuiz(ctx, u, i);
-  }
+  const step = u.step ?? "t0";
+  if (step === "t0" || step === "") return renderLessonHead(ctx, u);
   if (step.startsWith("t:")) {
     const gidx = parseInt(step.slice(2), 10);
-    if (gidx < m.grammar.length) return renderRule(ctx, u, gidx, gidx === 0);
-    return theoryDone(ctx);
+    if (gidx < m.grammar.length) return renderRule(ctx, u, gidx);
   }
-  // t:d / legacy "t0" / неизвестное — теория показана, идём дальше
-  return theoryDone(ctx);
+  // t:d / legacy (t:v, tw:*) — теория готова, идём к диалогу
+  return toDialogue(ctx, u);
 }
 
-async function renderRule(ctx: Context, u: UserRow, gidx: number, first: boolean, edit = false): Promise<void> {
+async function renderRule(ctx: Context, u: UserRow, gidx: number, edit = false): Promise<void> {
   const m = microById(u.micro_id!);
   if (!m) return;
   const g = m.grammar[gidx];
   const ex = GRAMMAR_EX[g.id];
-  const parts: string[] = [];
-  if (first) parts.push(`${lessonHeader(m)}\n\n${V(ctx, "theory")}`);
-  parts.push(
+  const parts: string[] = [
     `📖 <b>${g.zh}</b> — ${g.ru} <i>(${gidx + 1}/${m.grammar.length})</i>\n\n` +
     `${V(ctx, "rule", { formula: `<code>${esc(g.formula)}</code>` })}\n\n` +
     g.explain +
     (ex ? `\n\nПример: <code>${esc(ex.correct)}</code>\n\n${V(ctx, "gq")}` : "")
-  );
+  ];
   const kb = ex ? optionsIkb(grammarOptions(g.id).opts, (o) => `a:TG:${gidx}:${o}`) : nextIkb(BTN.next);
   if (edit) await editQ(ctx, parts.join("\n\n"), kb);
   else await replyHtml(ctx, parts.join("\n\n"), kb);
-}
-
-async function renderTheoryWords(ctx: Context, u: UserRow): Promise<void> {
-  const m = microById(u.micro_id!);
-  if (!m) return;
-  if (m.words.length === 0) {
-    setUser(u.tg_id, { step: "t:d" });
-    return theoryDone(ctx);
-  }
-  await replyHtml(ctx, V(ctx, "vocab"));
-  await replyHtml(ctx, m.words.map(([zh, py, ru]) => `<b>${zh}</b>  <code>${py}</code>\n${ru}`).join("\n\n"));
-  for (const [zh, py] of m.words) {
-    await sendAudio(ctx, zh, `🔊 Аудио не загрузилось: ${zh} (<code>${py}</code>)`, zh);
-  }
-  setUser(u.tg_id, { step: "tw:0" });
-  return renderWordQuiz(ctx, u, 0);
 }
 
 async function renderWordQuiz(ctx: Context, u: UserRow, i: number, edit = false): Promise<void> {
@@ -308,10 +323,7 @@ async function renderWordQuiz(ctx: Context, u: UserRow, i: number, edit = false)
   if (!m) return;
   const refs = wordQuizRefs(m);
   const ref = refs[i];
-  if (!ref) {
-    setUser(u.tg_id, { step: "t:d" });
-    return theoryDone(ctx);
-  }
+  if (!ref) return;
   const w = WORD_INDEX["w" + ref];
   const { opts } = wordOptionsZh(ref);
   const text = `${V(ctx, "wq", { ru: w[2] })} (${i + 1}/${refs.length})`;
@@ -320,15 +332,15 @@ async function renderWordQuiz(ctx: Context, u: UserRow, i: number, edit = false)
   else await replyHtml(ctx, text, kb);
 }
 
-/** Аудирование: одна карточка «что услышал?» + аудио под ней. */
+/** Аудирование: карточка «что услышал?» — БЕЗ иероглифов (их и надо угадать) + аудио под ней. */
 async function renderListening(ctx: Context, u: UserRow, i: number, edit = false): Promise<void> {
   const li = CONTENT[u.micro_id!].listening[i];
   const { opts } = listeningOptions(u.micro_id!, i);
-  const text = `${V(ctx, "listening")} (${i + 1}/3)\n\nЧто ты услышал?`;
+  const text = `${V(ctx, "listening")} (${i + 1}/3)`;
   const kb = optionsIkb(opts, (o) => `a:${u.micro_id}:L${i}:${o}`);
   if (edit) await editQ(ctx, text, kb);
   else await replyHtml(ctx, text, kb);
-  await sendAudio(ctx, li.audio_zh, `🔊 Аудио не загрузилось: ${li.audio_zh} (<code>${li.py}</code>)`, li.audio_zh);
+  trackAudio(u.tg_id, await sendAudio(ctx, li.audio_zh, `🔊 Аудио не загрузилось: <code>${li.py}</code>`));
 }
 
 /** Builder: выбор токенов ПРЯМО В КАРТОЧКЕ — без отдельных сообщений «Выбрано N/M». */
@@ -349,11 +361,6 @@ async function builderView(ctx: Context, u: UserRow, i: number, edit: boolean): 
   const text = `🧩 Собери: <b>${esc(bi.prompt_ru)}</b> <i>(${i - 2}/3)</i>\n\n${V(ctx, "builder")}`;
   if (edit) await editQ(ctx, text, builderKb(bi, []));
   else await replyHtml(ctx, text, builderKb(bi, []));
-}
-
-async function renderPractice(ctx: Context, u: UserRow, i: number, edit = false): Promise<void> {
-  if (i <= 2) return renderListening(ctx, u, i, edit);
-  return builderView(ctx, u, i, edit);
 }
 
 async function renderHomework(ctx: Context, u: UserRow): Promise<void> {
@@ -478,10 +485,15 @@ async function renderStep(ctx: Context, u: UserRow): Promise<void> {
       return showSrsQuestion(ctx, "WU", step ?? "");
     case "DIALOGUE": return renderDialogue(ctx, u);
     case "THEORY": return renderTheoryStep(ctx, u);
+    case "LISTENING": {
+      const i = parseInt((step ?? "ls:0").split(":")[1], 10);
+      return renderListening(ctx, u, i);
+    }
     case "PRACTICE": {
       if (step === "pd") return replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
-      const i = parseInt((step ?? "pr:0").split(":")[1], 10);
-      return renderPractice(ctx, u, i);
+      const i = parseInt((step ?? "pr:3").split(":")[1], 10);
+      if (i <= 2) return toListening(ctx, u, i); // legacy: раньше слушание было внутри практики
+      return builderView(ctx, u, i, false);
     }
     case "HOMEWORK": return renderHomework(ctx, u);
     case "SRS_FREE":
@@ -585,21 +597,19 @@ async function onNext(ctx: Context): Promise<void> {
   const st = u.state;
   const step = u.step;
   if (st === "WARMUP" && (step === "wd" || step === "w0")) {
-    setUser(u.tg_id, { state: "DIALOGUE", step: "d:0" });
-    return renderDialogue(ctx, u);
-  }
-  if (st === "DIALOGUE") {
-    setUser(u.tg_id, { state: "THEORY", step: "t:0" });
-    return renderTheoryStep(ctx, getUser(u.tg_id)!);
+    // разминка завершена — в теорию (тема урока + грамматика → объяснения)
+    setUser(u.tg_id, { state: "THEORY", step: "t0" });
+    return renderLessonHead(ctx, getUser(u.tg_id)!);
   }
   if (st === "THEORY") {
-    if (step === "t:d" || !step || step === "t0" || step.startsWith("tw:")) {
-      // теория завершена (или legacy-шаг) — в практику
-      setUser(u.tg_id, { state: "PRACTICE", step: "pr:0" });
-      await replyHtml(ctx, V(ctx, "practice"));
-      return renderPractice(ctx, getUser(u.tg_id)!, 0);
+    if (step === "t0" || !step) {
+      setUser(u.tg_id, { step: "t:0" });
+      return renderRule(ctx, getUser(u.tg_id)!, 0);
     }
-    if (step === "t:v") return renderTheoryWords(ctx, u);
+    if (step === "t:d" || step === "t:v" || step.startsWith("tw:")) {
+      // теория завершена (или legacy-шаг) — к диалогу
+      return toDialogue(ctx, u);
+    }
     if (/^t:\d+$/.test(step)) {
       const gidx = parseInt(step.slice(2), 10);
       const m = microById(u.micro_id!);
@@ -607,13 +617,31 @@ async function onNext(ctx: Context): Promise<void> {
       const g = m.grammar[gidx];
       if (g && GRAMMAR_EX[g.id]) return; // вопрос на экране — «дальше» ведёт через q:TG
       // правило без проверки — дальше по списку
-      setUser(u.tg_id, { step: gidx + 1 < m.grammar.length ? `t:${gidx + 1}` : (m.words.length > 0 ? "t:v" : "t:d") });
-      return renderTheoryStep(ctx, getUser(u.tg_id)!);
+      if (gidx + 1 < m.grammar.length) {
+        setUser(u.tg_id, { step: `t:${gidx + 1}` });
+        return renderRule(ctx, getUser(u.tg_id)!, gidx + 1);
+      }
+      setUser(u.tg_id, { step: "t:d" });
+      return toDialogue(ctx, getUser(u.tg_id)!);
     }
-    // неизвестный шаг — в практику
-    setUser(u.tg_id, { state: "PRACTICE", step: "pr:0" });
-    await replyHtml(ctx, V(ctx, "practice"));
-    return renderPractice(ctx, getUser(u.tg_id)!, 0);
+    // неизвестный шаг — к диалогу
+    return toDialogue(ctx, u);
+  }
+  if (st === "DIALOGUE") {
+    // legacy/страховка: «дальше» из диалога — проверить слова (если есть) или аудирование
+    const m = microById(u.micro_id!);
+    if (m && m.words.length > 0 && (step ?? "d:0") === "d:0") {
+      setUser(u.tg_id, { step: "tw:0" });
+      return renderWordQuiz(ctx, getUser(u.tg_id)!, 0);
+    }
+    return toListening(ctx, u);
+  }
+  if (st === "LISTENING") {
+    const i = parseInt((step ?? "ls:0").split(":")[1], 10);
+    if (i < 2) return toListening(ctx, u, i + 1);
+    setUser(u.tg_id, { state: "PRACTICE", step: "pr:3" });
+    await replyHtml(ctx, V(ctx, "listening_done"));
+    return builderView(ctx, getUser(u.tg_id)!, 3, false);
   }
   if (st === "PRACTICE" && step === "pd") {
     setUser(u.tg_id, { state: "HOMEWORK", step: "hw:0" });
@@ -692,23 +720,6 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
 
   // --- проверки внутри урока (фидбек — в той же карточке, что и вопрос) ---
 
-  if (scope === "DQ") {
-    // «кто говорит» после диалога
-    if (u.state !== "DIALOGUE" || (u.step ?? "d:0") !== "d:0") return;
-    const c = CONTENT[u.micro_id!];
-    const goal = (GOALS.includes(u.goal as Goal) ? u.goal : "self") as Goal;
-    const q = dialogueCheck(c.dialogue[goal]);
-    if (!q) {
-      setUser(tg, { step: "d:q" });
-      return replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
-    }
-    const ok = opt === q.correct;
-    setUser(tg, { step: "d:q" });
-    await editQ(ctx, V(ctx, ok ? "dq_ok" : "dq_wrong", { speaker: q.speaker, zh: q.zh, py: q.py }),
-      nextIkb(BTN.next));
-    return;
-  }
-
   if (scope === "TG") {
     // проверка правила в теории
     const gidx = parseInt(item, 10);
@@ -724,24 +735,22 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
     if (gidx + 1 < m.grammar.length) {
       setUser(tg, { step: `t:${gidx + 1}` });
       await editQ(ctx, fb, nextIkb(BTN.next, `q:TG:${gidx + 1}`));
-    } else if (m.words.length > 0) {
-      setUser(tg, { step: "t:v" });
-      await editQ(ctx, fb, nextIkb("К словам →", "q:V"));
     } else {
+      // теория завершена — к диалогу
       setUser(tg, { step: "t:d" });
-      await editQ(ctx, `${fb}\n\n${V(ctx, "theory_done")}`, nextIkb(BTN.next));
+      await editQ(ctx, fb, nextIkb("К диалогу →", "q:D"));
     }
     return;
   }
 
   if (scope === "TW") {
-    // проверка слов урока
+    // проверка слов урока (теперь после диалога)
     const i = parseInt(item, 10);
     const m = microById(u.micro_id!);
     if (!m) return;
     const refs = wordQuizRefs(m);
     const ref = refs[i];
-    if (!ref || u.state !== "THEORY" || (u.step ?? "") !== `tw:${i}`) return; // stale-клик
+    if (!ref || u.state !== "DIALOGUE" || (u.step ?? "") !== `tw:${i}`) return; // stale-клик
     const w = WORD_INDEX["w" + ref];
     const { correct } = wordOptionsZh(ref);
     const ok = opt === correct;
@@ -751,27 +760,29 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
       setUser(tg, { step: `tw:${i + 1}` });
       await editQ(ctx, fb, nextIkb(BTN.next, `q:TW:${i + 1}`));
     } else {
-      setUser(tg, { step: "t:d" });
-      await editQ(ctx, `${fb}\n\n${V(ctx, "theory_done")}`, nextIkb(BTN.next));
+      // слова проверены — к аудированию
+      setUser(tg, { step: "d:done" });
+      await editQ(ctx, fb, nextIkb("К аудированию →", "q:LS"));
     }
     return;
   }
 
   if (scope !== "WU" && scope !== "SF") {
-    // listening: a:<micro>:L<i>:<opt>
+    // listening: a:<micro>:L<i>:<opt> — отдельная часть урока (state LISTENING)
     const i = parseInt((item ?? "").slice(1), 10);
     const li = CONTENT[scope]?.listening[i];
-    if (!li || u.state !== "PRACTICE" || (u.step ?? "") !== `pr:${i}`) return; // stale-клик
+    if (!li || u.state !== "LISTENING" || (u.step ?? "") !== `ls:${i}`) return; // stale-клик
     const { correct } = listeningOptions(scope, i);
     const ok = opt === correct;
     if (!ok) srsAnswer(db, tg, "word", "w" + li.audio_zh, false, scope);
     const full = `${li.py} (${li.audio_zh}) — ${li.options_ru[li.correct_index]}`;
     const fb = V(ctx, ok ? "praise" : "wrong", { full });
     if (i + 1 <= 2) {
-      setUser(tg, { step: `pr:${i + 1}` });
+      setUser(tg, { step: `ls:${i + 1}` });
       await editQ(ctx, fb, nextIkb(BTN.next, `q:L:${i + 1}`));
     } else {
-      setUser(tg, { step: "pr:3" });
+      // аудирование завершено — к сборке
+      setUser(tg, { state: "PRACTICE", step: "pr:3" });
       await editQ(ctx, fb, nextIkb("К сбору →", "q:B:3"));
     }
     return;
@@ -818,11 +829,31 @@ async function onQuizNext(ctx: Context, scope: string, arg: string): Promise<voi
   if (scope === "SF" && u.state === "SRS_FREE" && st.startsWith("sf:") && parseStepRefs(st).idx === n) return showSrsQuestion(ctx, "SF", st, true);
   if (scope === "PL" && u.state === "PLACEMENT" && st.startsWith("p:") && parseInt(st.split(":")[1], 10) === n) return placementQuestion(ctx, n, true);
   if (scope === "ZT" && u.state === "ZERO_MODULE" && st.startsWith("zq:") && parseInt(st.split(":")[1], 10) === n) return renderToneQuestion(ctx, u, true);
-  if (scope === "L" && u.state === "PRACTICE" && st === `pr:${n}`) return renderListening(ctx, u, n, true);
+  // теория: t0 → первое правило; t:n → следующее правило
+  if (scope === "TH" && u.state === "THEORY" && (st === "t0" || st === "")) {
+    setUser(u.tg_id, { step: "t:0" });
+    return renderRule(ctx, getUser(u.tg_id)!, 0);
+  }
+  if (scope === "TG" && u.state === "THEORY" && st === `t:${n}`) return renderRule(ctx, u, n, true);
+  if (scope === "D" && u.state === "THEORY") return toDialogue(ctx, u);
+  // диалог: карточка диалога → проверка слов
+  if (scope === "TW" && u.state === "DIALOGUE") {
+    if (st === "d:0") {
+      await dropAudios(ctx, u.tg_id); // аудио реплик не должно остаться
+      setUser(u.tg_id, { step: `tw:${n}` });
+      return renderWordQuiz(ctx, getUser(u.tg_id)!, n);
+    }
+    if (st === `tw:${n}`) return renderWordQuiz(ctx, u, n, true);
+  }
+  // в аудирование (из диалога: после слов или сразу, если слов нет)
+  if (scope === "LS" && u.state === "DIALOGUE") {
+    await dropAudios(ctx, u.tg_id);
+    setUser(u.tg_id, { state: "LISTENING", step: "ls:0" });
+    return renderListening(ctx, getUser(u.tg_id)!, 0);
+  }
+  if (scope === "LS" && u.state === "LISTENING") return toListening(ctx, u, n);
+  if (scope === "L" && u.state === "LISTENING" && st === `ls:${n}`) return renderListening(ctx, u, n, true);
   if (scope === "B" && u.state === "PRACTICE" && st === `pr:${n}`) return builderView(ctx, u, n, true);
-  if (scope === "TG" && u.state === "THEORY" && st === `t:${n}`) return renderRule(ctx, u, n, false, true);
-  if (scope === "TW" && u.state === "THEORY" && st === `tw:${n}`) return renderWordQuiz(ctx, u, n, true);
-  if (scope === "V" && u.state === "THEORY" && st === "t:v") return renderTheoryWords(ctx, u);
 }
 
 async function onBuilderToken(ctx: Context, iStr: string, kStr: string): Promise<void> {

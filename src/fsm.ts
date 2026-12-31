@@ -4,10 +4,10 @@ import { MICRO, WORD_INDEX, GRAMMAR_INDEX } from "./data/bot/curriculum.js";
 
 export type State =
   | "ONBOARD_LEVEL" | "ONBOARD_GOAL" | "PLACEMENT" | "ZERO_MODULE"
-  | "WARMUP" | "DIALOGUE" | "THEORY" | "PRACTICE" | "HOMEWORK"
+  | "WARMUP" | "THEORY" | "DIALOGUE" | "LISTENING" | "PRACTICE" | "HOMEWORK"
   | "SRS_FREE" | "PROGRESS";
 
-export const LESSON_STATES: State[] = ["WARMUP", "DIALOGUE", "THEORY", "PRACTICE", "HOMEWORK"];
+export const LESSON_STATES: State[] = ["WARMUP", "THEORY", "DIALOGUE", "LISTENING", "PRACTICE", "HOMEWORK"];
 
 export interface UserRow {
   tg_id: number;
