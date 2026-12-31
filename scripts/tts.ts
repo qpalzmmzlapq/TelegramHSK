@@ -4,7 +4,7 @@
 // Идемпотентно: существующие файлы >512 байт пропускаются.
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { MICRO } from "../src/data/bot/curriculum.js";
-import { CONTENT, GOALS, TONE_PY } from "../src/data/bot/lessons_content.js";
+import { CONTENT, GOALS, TONE_ZH } from "../src/data/bot/lessons_content.js";
 import { AUDIO_DIR, keyOf, keyOfVoice, type Voice } from "../src/audio.js";
 
 const G = (t: string): string =>
@@ -68,7 +68,7 @@ async function main(): Promise<void> {
       }
     }
   }
-  for (const t of TONE_PY) push(t, "A", keyOf(t));
+  for (const t of TONE_ZH) push(t, "A", keyOf(t));
 
   mkdirSync(AUDIO_DIR, { recursive: true });
   let ok = 0, skipped = 0, fail = 0, consecFail = 0;

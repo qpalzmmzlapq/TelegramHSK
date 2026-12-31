@@ -123,6 +123,32 @@ export function wordOptionsZh(refId: string): { opts: string[]; correct: number 
 }
 
 /** Listening: 4 варианта из контента + добор переводов из allowedUpTo(micro) до 6. */
+/**
+ * SELF: принять свободный ответ на вопрос урока.
+ * Игнорирует пробелы/пунктуацию. Принимает: точное совпадение aZh, фрагмент aZh
+ * (старое мягкое поведение) и варианты паттерна 有/没有:
+ *   «я+有+X» ↔ «я+没有(+X)», X — слово из allowedZh (или число+слово, напр. 三个).
+ */
+export function selfAccepts(aZh: string, allowedZh: string[], input: string): boolean {
+  const clean = (s: string) => s.replace(/[\s，。！？!?、,.…]+/g, "");
+  const a = clean(aZh);
+  const t = clean(input);
+  if (!t) return false;
+  if (t === a) return true;
+  if (a.includes(t)) return true;
+  const pa = a.match(/^(.+?)(没有|有)(.*)$/);
+  const pt = t.match(/^(.+?)(没有|有)(.*)$/);
+  if (!pa || !pt || pt[1] !== pa[1]) return false;
+  const io = pt[3];
+  if (io === pa[3] || io === "") return true;
+  const set = new Set(allowedZh);
+  if (set.has(io)) return true;
+  const NUM = "零一二两三四五六七八九十";
+  let i = 0;
+  while (i < io.length && NUM.includes(io[i])) i++;
+  return i > 0 && i < io.length && set.has(io.slice(i));
+}
+
 /** HOOK: угадай перевод заголовочной фразы урока (ровно 3 варианта). */
 export function hookOptions(microId: string): { opts: string[]; correct: number } {
   const m = MICRO.find((x) => x.id === microId)!;

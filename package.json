@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.5.0",
+    "pinyin-pro": "^3.29.5",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }

@@ -9,10 +9,10 @@ import {
 } from "./ui.js";
 import { sendAudio } from "./audio.js";
 import {
-  wordFull, wordOptions, grammarOptions, wordOptionsZh, hookOptions, placementOptions,
+  wordFull, wordOptions, grammarOptions, wordOptionsZh, hookOptions, placementOptions, selfAccepts,
 } from "./options.js";
 import { BOT_PROFILE, BTN, vika } from "./data/bot/copy.js";
-import { microById, WORD_INDEX, GRAMMAR_INDEX } from "./data/bot/curriculum.js";
+import { microById, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo } from "./data/bot/curriculum.js";
 import { CONTENT, GOALS, GRAMMAR_EX, PLACEMENT_WORDS, TONE_PY, TONE_ZH, type Goal } from "./data/bot/lessons_content.js";
 import {
   ensureUser, getUser, setUser, firstIncomplete, markCompleted, markParentsCompleted,
@@ -322,8 +322,8 @@ async function renderSelf(ctx: Context, u: UserRow): Promise<void> {
 async function handleSelfSubmit(ctx: Context, u: UserRow, text: string): Promise<void> {
   const c = CONTENT[u.micro_id!];
   const m = microById(u.micro_id!);
-  const clean = (s: string) => s.replace(/[\s，。！？?!,.]+/g, "");
-  const ok = clean(text) === clean(c.self.a_zh) || c.self.a_zh.includes(clean(text));
+  const allowedAll = m ? allowedUpTo(m.id).words.map((w) => w.zh) : [];
+  const ok = selfAccepts(c.self.a_zh, allowedAll, text);
   if (!ok && m && m.words.length) addError(db, u.tg_id, "word", "w" + m.words[0][0]);
   const fb = ok ? V(ctx, "praise", { full: `${c.self.a_zh} (${c.self.a_ru})` }) : `${V(ctx, "wrong", { full: `${c.self.a_zh} (${c.self.a_ru})` })}`;
   setUser(u.tg_id, { state: "SUMMARY", step: "sum" });
