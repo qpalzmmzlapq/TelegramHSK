@@ -51,7 +51,7 @@ for (const m of MICRO) {
   for (const goal of GOALS) {
     const lines = c.dialogue[goal];
     if (!Array.isArray(lines)) { err(`${id}: dialogue.${goal} отсутствует`); continue; }
-    if (lines.length < 4 || lines.length > 6) err(`${id}: dialogue.${goal} — ${lines.length} реплик (нужно 4–5)`);
+    if (lines.length < 4 || lines.length > 8) err(`${id}: dialogue.${goal} — ${lines.length} реплик (нужно 4–8)`);
     lines.forEach((l, i) => {
       if (!l.speaker || !l.zh || !l.py || !l.ru) err(`${id}: dialogue.${goal}[${i}] пустые поля`);
       if (l.zh && segment(l.zh, words, maxLen, `${id} dialogue.${goal}[${i}]`) === null) { /* err внутри */ }
@@ -102,7 +102,7 @@ for (const m of MICRO) {
 {
   const base = new Set(allowedUpTo("L04b").words.map((w) => w.zh));
   for (const w of PLACEMENT_WORDS) if (!base.has(w)) err(`placement: "${w}" вне L01–L04`);
-  if (PLACEMENT_WORDS.length !== 5) err(`placement: слов ${PLACEMENT_WORDS.length} (нужно 5)`);
+  if (PLACEMENT_WORDS.length !== 8) err(`placement: слов ${PLACEMENT_WORDS.length} (нужно 8)`);
   if (TONE_PY.length !== 4) err(`TONE_PY: ${TONE_PY.length} (нужно 4)`);
 }
 

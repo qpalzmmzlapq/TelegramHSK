@@ -1,6 +1,6 @@
 // scripts/tts.ts — предзапись аудио (npm run tts) → assets/audio/<sha1(text)>.mp3
 // Цепочка провайдеров (таймаут 3с, content-type audio/*, размер >512 байт):
-// 1) youdao  2) streamelements  3) baidu  4) google translate_tts
+// 1) google translate_tts  2) youdao  3) baidu  4) streamelements
 // Идемпотентно: существующие файлы >512 байт пропускаются.
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { MICRO } from "../src/data/bot/curriculum.js";
@@ -8,10 +8,10 @@ import { CONTENT, GOALS, TONE_PY } from "../src/data/bot/lessons_content.js";
 import { AUDIO_DIR, keyOf } from "../src/audio.js";
 
 const PROVIDERS = (t: string): string[] => [
-  `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(t)}&le=zh`,
-  `https://api.streamelements.com/kappa/v2/speech?voice=Zhiyu&text=${encodeURIComponent(t)}`,
-  `https://tts.baidu.com/text2audio?tex=${encodeURIComponent(t)}&lan=zh&cuid=baidu_speech_demo&ctp=1&pdt=301&vol=9&per=0&spd=5`,
   `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=${encodeURIComponent(t)}`,
+  `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(t)}&le=zh`,
+  `https://tts.baidu.com/text2audio?tex=${encodeURIComponent(t)}&lan=zh&cuid=baidu_speech_demo&ctp=1&pdt=301&vol=9&per=0&spd=5`,
+  `https://api.streamelements.com/kappa/v2/speech?voice=Zhiyu&text=${encodeURIComponent(t)}`,
 ];
 
 async function tryProvider(url: string): Promise<Buffer | null> {

@@ -100,17 +100,18 @@ async function showGoal(ctx: Context): Promise<void> {
 
 async function placementQuestion(ctx: Context, q: number, edit = false): Promise<void> {
   const { opts, word } = placementOptions(q);
-  const text = `${V(ctx, "placement_q", { zh: word[0], py: word[1] })} (${q + 1}/5)`;
+  const text = `${V(ctx, "placement_q", { zh: word[0], py: word[1] })} (${q + 1}/${PLACEMENT_WORDS.length})`;
   const kb = optionsIkb(opts, (o) => `a:PL:${q}:${o}`);
   if (edit) await editQ(ctx, text, kb);
   else await replyHtml(ctx, text, kb);
 }
 
 function placementDone(ctx: Context, u: UserRow, score: number): Promise<void> {
-  if (score >= 4) markParentsCompleted(u.tg_id, ["L01a", "L01b", "L02a", "L02b"]);
+  // 8 слов из L01–L04: 6+ — база есть, пропускаем первые 3 темы (L01–L03)
+  if (score >= 6) markParentsCompleted(u.tg_id, ["L01a", "L01b", "L02a", "L02b", "L03a", "L03b"]);
   setUser(u.tg_id, { state: "ONBOARD_GOAL", step: null });
   return (async () => {
-    await replyHtml(ctx, V(ctx, score >= 4 ? "placement_pass" : "placement_fail", { score }));
+    await replyHtml(ctx, V(ctx, score >= 6 ? "placement_pass" : "placement_fail", { score }));
     await showGoal(ctx);
   })();
 }
@@ -283,7 +284,7 @@ async function toDialogue(ctx: Context, u: UserRow): Promise<void> {
 
 function wordQuizRefs(m: { id: string; words: [string, string, string][] }): string[] {
   if (m.words.length === 0) return [];
-  const n = Math.min(2, m.words.length);
+  const n = Math.min(4, m.words.length);
   return pickN(m.words, n, m.id + "wz").map((w) => w[0]);
 }
 
@@ -344,11 +345,11 @@ async function renderListening(ctx: Context, u: UserRow, i: number, edit = false
 }
 
 /** Builder: выбор токенов ПРЯМО В КАРТОЧКЕ — без отдельных сообщений «Выбрано N/M». */
-function builderKb(bi: { tokens: string[] }, used: number[]): InlineKeyboard {
+function builderKb(i: number, bi: { tokens: string[] }, used: number[]): InlineKeyboard {
   const k = new InlineKeyboard();
   bi.tokens.forEach((t, k2) => {
     if (used.includes(k2)) return; // использованный токен убирается с клавиатуры
-    k.text(t, `bi:${k2}`);
+    k.text(t, `bi:${i}:${k2}`);
     if (k2 % 3 === 2 || k2 === bi.tokens.length - 1) k.row();
   });
   k.text("↩️ Заново", "br");
@@ -359,8 +360,8 @@ async function builderView(ctx: Context, u: UserRow, i: number, edit: boolean): 
   const bi = CONTENT[u.micro_id!].builder[i - 3];
   picks.set(`${u.tg_id}|${u.micro_id}|${i}`, []);
   const text = `🧩 Собери: <b>${esc(bi.prompt_ru)}</b> <i>(${i - 2}/3)</i>\n\n${V(ctx, "builder")}`;
-  if (edit) await editQ(ctx, text, builderKb(bi, []));
-  else await replyHtml(ctx, text, builderKb(bi, []));
+  if (edit) await editQ(ctx, text, builderKb(i, bi, []));
+  else await replyHtml(ctx, text, builderKb(i, bi, []));
 }
 
 async function renderHomework(ctx: Context, u: UserRow): Promise<void> {
@@ -865,7 +866,7 @@ async function onBuilderToken(ctx: Context, iStr: string, kStr: string): Promise
   const bi = CONTENT[u.micro_id!].builder[i - 3];
   const key = `${u.tg_id}|${u.micro_id}|${i}`;
   const arr = picks.get(key) ?? [];
-  if (k < 0 || k >= bi.tokens.length || arr.includes(k) || arr.length >= bi.answer.length) return;
+  if (Number.isNaN(k) || k < 0 || k >= bi.tokens.length || arr.includes(k) || arr.length >= bi.answer.length) return;
   arr.push(k);
   picks.set(key, arr);
   const sel = arr.map((x) => bi.tokens[x]);
@@ -875,7 +876,7 @@ async function onBuilderToken(ctx: Context, iStr: string, kStr: string): Promise
       ctx,
       `🧩 Собери: <b>${esc(bi.prompt_ru)}</b> <i>(${i - 2}/3)</i>\n\n` +
       `Твой вариант: ${sel.join(" ")} <i>(${sel.length}/${bi.answer.length})</i>`,
-      builderKb(bi, arr)
+      builderKb(i, bi, arr)
     );
     return;
   }
