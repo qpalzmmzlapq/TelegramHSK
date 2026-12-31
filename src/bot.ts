@@ -123,8 +123,10 @@ async function renderZero(ctx: Context, u: UserRow): Promise<void> {
   if (st === "z0") {
     await replyHtml(ctx, `${V(ctx, "zero")}\n\n${V(ctx, "zero_card")}`);
     for (let i = 0; i < TONE_ZH.length; i++) {
-      trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[i], `🔊 Аудио не загрузилось: слог «ма», тон ${i + 1} (${TONE_PY[i]})`,
-        `Слог «ма», тон ${i + 1} (${TONE_PY[i]})`));
+      trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[i], {
+        fallbackText: `🔊 Аудио не загрузилось: слог «ма», тон ${i + 1} (${TONE_PY[i]})`,
+        caption: `Слог «ма», тон ${i + 1} (${TONE_PY[i]})`,
+      }));
     }
     await replyHtml(ctx, "Понял(а)? Проверим на слух.", nextIkb("Поехали", "z:0:0"));
   } else if (st.startsWith("zq:")) {
@@ -146,7 +148,7 @@ async function renderToneQuestion(ctx: Context, u: UserRow, edit: boolean): Prom
     await dropAudios(ctx, u.tg_id); // 4 тона с прошлой карточки не должны остаться
     await replyHtml(ctx, text, toneIkb());
   }
-  trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[seq[i]], `🔊 Аудио не загрузилось: слог «ма» (${TONE_PY[seq[i]]})`, "Слог «ма»"));
+  trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[seq[i]], { fallbackText: `🔊 Аудио не загрузилось: слог «ма» (${TONE_PY[seq[i]]})`, caption: "Слог «ма»" }));
 }
 
 async function onTone(ctx: Context, idxStr: string): Promise<void> {
@@ -168,8 +170,10 @@ async function onTone(ctx: Context, idxStr: string): Promise<void> {
   } else {
     await editQ(ctx, `${fb}\n\n${V(ctx, "tone_fail", { score: sc })}`);
     for (let i2 = 0; i2 < TONE_ZH.length; i2++) {
-      trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[i2], `🔊 Аудио не загрузилось: тон ${i2 + 1} (${TONE_PY[i2]})`,
-        `Тон ${i2 + 1} (${TONE_PY[i2]})`));
+      trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[i2], {
+        fallbackText: `🔊 Аудио не загрузилось: тон ${i2 + 1} (${TONE_PY[i2]})`,
+        caption: `Тон ${i2 + 1} (${TONE_PY[i2]})`,
+      }));
     }
     await replyHtml(ctx, "Повторим?", nextIkb("Попробовать ещё раз", "z:0:0"));
   }
@@ -252,8 +256,11 @@ async function renderDialogue(ctx: Context, u: UserRow): Promise<void> {
     nextIkb(m.words.length ? "Проверить слова →" : "К аудированию →", m.words.length ? "q:TW:0" : "q:LS"),
   );
   for (const l of lines) {
-    trackAudio(u.tg_id, await sendAudio(ctx, l.zh, `🔊 Аудио не загрузилось: ${l.zh} (<code>${l.py}</code>)`,
-      `<b>${l.speaker}:</b> ${l.zh} <code>${l.py}</code>`));
+    trackAudio(u.tg_id, await sendAudio(ctx, l.zh, {
+      fallbackText: `🔊 Аудио не загрузилось: ${l.zh} (<code>${l.py}</code>)`,
+      caption: `<b>${l.speaker}:</b> ${l.zh} <code>${l.py}</code>`,
+      voice: l.speaker === "Б" ? "B" : "A",
+    }));
   }
 }
 
@@ -341,7 +348,7 @@ async function renderListening(ctx: Context, u: UserRow, i: number, edit = false
   const kb = optionsIkb(opts, (o) => `a:${u.micro_id}:L${i}:${o}`);
   if (edit) await editQ(ctx, text, kb);
   else await replyHtml(ctx, text, kb);
-  trackAudio(u.tg_id, await sendAudio(ctx, li.audio_zh, `🔊 Аудио не загрузилось: <code>${li.py}</code>`));
+  trackAudio(u.tg_id, await sendAudio(ctx, li.audio_zh, { fallbackText: `🔊 Аудио не загрузилось: <code>${li.py}</code>` }));
 }
 
 /** Builder: выбор токенов ПРЯМО В КАРТОЧКЕ — без отдельных сообщений «Выбрано N/M». */

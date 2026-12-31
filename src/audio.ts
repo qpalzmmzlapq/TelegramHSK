@@ -9,8 +9,13 @@ import { db, nowIso } from "./db.js";
 const here = dirname(fileURLToPath(import.meta.url));
 export const AUDIO_DIR = process.env.AUDIO_DIR || join(here, "..", "assets", "audio");
 
+/** Голос спикера: A — google (женский), B — youdao (другой женский). Разные, чтобы диалог не звучал монотонно. */
+export type Voice = "A" | "B";
+
 export const keyOf = (text: string): string => createHash("sha1").update(text).digest("hex");
-export const audioPath = (text: string): string => join(AUDIO_DIR, keyOf(text) + ".mp3");
+export const keyOfVoice = (text: string, voice: Voice): string => createHash("sha1").update(voice + "\u0000" + text).digest("hex");
+const pathForKey = (key: string): string => join(AUDIO_DIR, key + ".mp3");
+export const audioPath = (text: string): string => pathForKey(keyOf(text));
 
 export function hasAudio(text: string): boolean {
   try {
@@ -26,19 +31,22 @@ function cachedFileId(key: string): string | undefined {
   return row?.file_id;
 }
 
+export interface SendAudioOpts { fallbackText?: string; caption?: string; voice?: Voice; }
+
 /**
- * Отправить аудио для текста (fallbackText — если файл/сеть недоступны, caption — подпись к аудио).
+ * Отправить аудио для текста (voice — голос спикера; без voice — нейтральный, google).
  * 1) audio_cache: key → file_id; 2) локальный assets/audio/<sha1>.mp3 → InputFile → сохранить file_id;
  * 3) иначе текстовый fallback. Урок никогда не рвётся. Возвращает сообщение (для удаления при переходе).
  */
-export async function sendAudio(ctx: Context, text: string, fallbackText?: string, caption?: string): Promise<{ message_id: number; chat: { id: number } } | undefined> {
-  const key = keyOf(text);
+export async function sendAudio(ctx: Context, text: string, opts: SendAudioOpts = {}): Promise<{ message_id: number; chat: { id: number } } | undefined> {
+  const key = opts.voice ? keyOfVoice(text, opts.voice) : keyOf(text);
+  const { fallbackText, caption } = opts;
   try {
     const fid = cachedFileId(key);
     if (fid) {
       return await ctx.replyWithAudio(fid, caption ? { caption, parse_mode: "HTML" } : undefined);
     }
-    const p = audioPath(text);
+    const p = pathForKey(key);
     if (existsSync(p) && statSync(p).size > 512) {
       const res = await ctx.replyWithAudio(new InputFile(p), caption ? { caption, parse_mode: "HTML" } : undefined);
       const fileId = res.audio?.file_id;

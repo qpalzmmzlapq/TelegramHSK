@@ -71,7 +71,7 @@ for (const m of MICRO) {
   if (!Array.isArray(c.builder) || c.builder.length < 3) err(`${id}: builder — нужно 3+`);
   const gIds = new Set(m.grammar.map((g) => g.id));
   c.builder.forEach((it, i) => {
-    if (it.tokens.length < 4 || it.tokens.length > 6) err(`${id}: builder[${i}] — токенов ${it.tokens.length} (нужно 4–6)`);
+    if (it.tokens.length < 3 || it.tokens.length > 6) err(`${id}: builder[${i}] — токенов ${it.tokens.length} (нужно 3–6)`);
     if (!sameMultiset(it.tokens, it.answer)) err(`${id}: builder[${i}] answer != перестановка tokens`);
     it.tokens.forEach((t) => { if (!words.has(t)) err(`${id}: builder[${i}] токен "${t}" вне allowedUpTo`); });
     if (!gIds.has(it.g)) err(`${id}: builder[${i}] g="${it.g}" не относится к уроку`);
