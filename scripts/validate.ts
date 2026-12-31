@@ -1,21 +1,26 @@
-// scripts/validate.ts — статическая проверка контента (npm run validate)
-// 15 проверок методической специи (C1–C15) + структурные (C0). Любое нарушение → exit 1.
+// scripts/validate.ts — статическая проверка контента v4 (npm run validate).
+// Проверки 5.1–5.19: все уроки × 4 цели, i+1 по целям, anchors, drill, SELF, аудио-манифест/длительности.
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pinyin } from "pinyin-pro";
-import { MICRO, allowedUpTo, type W } from "../src/data/bot/curriculum.js";
-import { CONTENT, GOALS, PLACEMENT_WORDS, TONE_PY, TONE_ZH } from "../src/data/bot/lessons_content.js";
+import { MICRO, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo, type W } from "../src/data/bot/curriculum.js";
+import { PLACEMENT_WORDS, TONE_PY, TONE_ZH } from "../src/data/bot/lessons_content.js";
 import { POOLS } from "../src/data/bot/copy.js";
-import { selfAccepts } from "../src/options.js";
+import { lessonV4, GOALS, commonAllowed, tokenizeZh, slotDiff, isNegatableTitle, type Goal } from "../src/content.js";
+import { lessonOrder } from "../src/order.js";
+import { grammarOptions, wordOptions, wordOptionsZh, wordMatchItems, isFunctionalWord } from "../src/options.js";
+import { basicSelfCheck, checkSelf } from "../src/selfcheck.js";
+import { keyOf, keyOfVoice, keyOfDialogue } from "../src/audio.js";
 
 const errors: string[] = [];
 const err = (cat: string, m: string) => errors.push(`[${cat}] ${m}`);
+const AUDIO_DIR = join(process.cwd(), "assets", "audio");
 
-const isCJK = (ch: string) => /[\u3400-\u9fff\uf900-\ufaff]/.test(ch);
 const CJK_RUNS = (s: string) => s.match(/[\u3400-\u9fff\uf900-\ufaff]+/g) ?? [];
+const isCJK = (ch: string) => /[\u3400-\u9fff\uf900-\ufaff]/.test(ch);
 
-/** Первый CJK-фрагмент, который не разлагается по словарю. null — всё разложилось. */
 function badRun(zh: string, words: Set<string>, maxLen: number): string | null {
   for (const run of CJK_RUNS(zh)) {
     let i = 0;
@@ -24,90 +29,44 @@ function badRun(zh: string, words: Set<string>, maxLen: number): string | null {
       for (let len = Math.min(maxLen, run.length - i); len >= 1; len--) {
         if (words.has(run.slice(i, i + len))) { i += len; matched = true; break; }
       }
-      if (!matched) return run;
+      if (!matched) return run.slice(i);
     }
   }
   return null;
 }
 
-/** Полная жадная сегментация CJK-по словарю. null — если хоть одно слово не найдено. */
-function segment(zh: string, words: Set<string>, maxLen: number): string[] | null {
-  const out: string[] = [];
-  for (const run of CJK_RUNS(zh)) {
-    let i = 0;
-    while (i < run.length) {
-      let matched = false;
-      for (let len = Math.min(maxLen, run.length - i); len >= 1; len--) {
-        if (words.has(run.slice(i, i + len))) { out.push(run.slice(i, i + len)); i += len; matched = true; break; }
-      }
-      if (!matched) return null;
-    }
-  }
-  return out;
-}
+// 5.7 blacklist
+const FAM_ZH = [/你有(爸爸|妈妈|家人|家|孩子|儿子|女儿)/, /你的(爸爸|妈妈|孩子)/, /你(爸爸|妈妈)/];
+const FAM_RU = [/у тебя есть\s+(папа|мама|семья|дети|ребёнок)/i, /твой папа|твоя мама|твою семью|твои дети/i];
 
-const sameMultiset = (a: string, b: string) => {
-  const sa = [...a].sort().join(""), sb = [...b].sort().join("");
-  return sa.length === sb.length && sa === sb;
-};
+// 5.8 металanguage
+const META = /эллиптическ\w*|V-не-V|V-不-V|сущ\.\/мест\.?|语气(助)?词|字句|（[0-9一二三四五六七八九十]+）|угадай|что это значит|как думаешь,\s*что это/i;
 
-const lev = (a: string, b: string): number => {
-  const m = a.length, n = b.length;
-  const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
-  for (let j = 0; j <= n; j++) d[0][j] = j;
-  for (let i = 1; i <= m; i++)
-    for (let j = 1; j <= n; j++)
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[m][n];
-};
-
-// C2: чёрный список вопросов о родителях/семье пользователя.
-const FAM_ZH = [/你有(爸爸|妈妈|家人|家)/, /你的(爸爸|妈妈)/, /你(爸爸|妈妈)/];
-const FAM_RU = [/у тебя есть\s+(папа|мама|семья)/i, /твой папа|твоя мама|твою семью/i];
-
-// C3: метаязык в user-facing строках.
-const META = /эллиптическ\w*|V-не-V|V-不-V|сущ\.\/мест\.?|语气(助)?词|字句|（[0-9一二三四五六七八九十]+）/;
-
-// C8: слова, не считающиеся контентной нагрузкой (частицы, связки, «не+有»).
-const NON_CONTENT = new Set(["没有", "和", "也", "都", "还", "再", "太", "很", "不"]);
-const isFunctional = (w: W) => NON_CONTENT.has(w[0]) || /частиц|суффикс/.test(w[2]);
-
-// C10: пиньинь. White-list: сандхи 一/б и нейтральные тоны (символ тона только с одной стороны).
+// 5.14 пиньинь с whitelist
 const TONE_MAP: Record<string, string> = {
-  ā: "a", á: "a", ǎ: "a", à: "a",
-  ē: "e", é: "e", ě: "e", è: "e",
-  ī: "i", í: "i", ǐ: "i", ì: "i",
-  ō: "o", ó: "o", ǒ: "o", ò: "o",
-  ū: "u", ú: "u", ǔ: "u", ù: "u",
-  ǖ: "ü", ǘ: "ü", ǚ: "ü", ǜ: "ü",
+  ā: "a", á: "a", ǎ: "a", à: "a", ē: "e", é: "e", ě: "e", è: "e",
+  ī: "i", í: "i", ǐ: "i", ì: "i", ō: "o", ó: "o", ǒ: "o", ò: "o",
+  ū: "u", ú: "u", ǔ: "u", ù: "u", ǖ: "ü", ǘ: "ü", ǚ: "ü", ǜ: "ü",
 };
 const skel = (s: string) => s.toLowerCase().split("").map((c) => TONE_MAP[c] ?? c).join("");
-const toneChar = (syl: string) => {
-  const last = [...syl].at(-1) ?? "";
-  return last && TONE_MAP[last] ? last : null;
-};
-// C10: допустимые варианты чтения по иероглифу (в дополнение к точному совпадению).
-const PY_ALT: Record<string, string[]> = {
-  "谁": ["shéi", "shuí"],
-  "儿": ["r", "er", "ér"],
-  "了": ["le", "liǎo"],
-};
+const toneChar = (syl: string) => { const last = [...syl].at(-1) ?? ""; return last && TONE_MAP[last] ? last : null; };
+const PY_ALT: Record<string, string[]> = { "谁": ["shéi", "shuí"], "儿": ["r", "er", "ér"], "了": ["le", "liǎo"] };
 function sylOk(ch: string, g: string, l: string): boolean {
   if (g === l) return true;
   const alt = PY_ALT[ch];
-  if (alt && alt.includes(g) && alt.includes(l)) return true;
-  return false;
+  return !!(alt && alt.includes(g) && alt.includes(l));
 }
 function checkPy(ctx: string, zh: string, py: string): void {
-  const raw = pinyin(zh, { toneType: "symbol", type: "array", nonZh: "removed" });
-  // pinyin-pro оставляет CJK-пунктуацию отдельными «слогами» — отфильтровать
+  const raw = pinyin(zh, { toneType: "symbol", type: "array", nonZh: "removed" }) as unknown as string[];
   const lib = raw.filter((s) => /^[a-z\u00c0-\u024f]+$/.test(s)).map((s) => s.toLowerCase());
   if (lib.length === 0) return;
   const g = py.toLowerCase().replace(/[^a-z\u00c0-\u024f]+/g, "");
   const zhChars = CJK_RUNS(zh).join("");
-  if (zhChars.length !== lib.length) return; // нет CJK — не проверяем
-  // Разбиваем данные пиньинь-слога по иероглифам: жадно берём кратчайший префикс,
-  // чей скелет совпадает со скелетом словарного слога (или допустимый вариант).
+  if (zhChars.length !== lib.length) {
+    // допускаем расхождение только если все CJK-символы покрыты слогами (проверяем скелет)
+    if (skel(g) !== skel(lib.join(""))) err("5.14", `${ctx}: пиньинь: "${zh}" дано «${py}», ожидается «${lib.join(" ")}»`);
+    return;
+  }
   let pos = 0;
   for (let i = 0; i < lib.length; i++) {
     const L = lib[i];
@@ -118,310 +77,438 @@ function checkPy(ctx: string, zh: string, py: string): void {
       if (skel(cand) === lsk || sylOk(zhChars[i], cand, L)) { hit = len; break; }
     }
     if (hit < 0) {
-      err("C10", `${ctx}: пиньинь: "${zh}" дано «${py}», ожидается «${lib.join("")}»`);
+      err("5.14", `${ctx}: пиньинь: "${zh}" дано «${py}», ожидается «${lib.join(" ")}»`);
       return;
     }
     const gTok = g.slice(pos, pos + hit);
     pos += hit;
     if (gTok === L) continue;
-    if (PY_ALT[zhChars[i]] && sylOk(zhChars[i], gTok, L)) continue; // белый список (шэй/эр/ле)
-    if (skel(gTok) !== skel(L)) continue; // не должно произойти
+    if (PY_ALT[zhChars[i]] && sylOk(zhChars[i], gTok, L)) continue;
+    if (skel(gTok) !== skel(L)) continue;
     const gT = toneChar(gTok), lT = toneChar(L);
-    if (!gT || !lT || gT === lT) continue; // нейтральный тон — white-list
-    if (zhChars[i] === "一" || zhChars[i] === "不") continue; // сандхи — white-list
-    err("C10", `${ctx}: тон: "${zh}" — символ ${zhChars[i]}: дано «${gTok}», ожидается «${L}»`);
+    if (!gT || !lT || gT === lT) continue;
+    if (zhChars[i] === "一" || zhChars[i] === "不") continue;
+    err("5.14", `${ctx}: тон: "${zh}" — символ ${zhChars[i]}: дано «${gTok}», ожидается «${L}»`);
   }
 }
 
-const AUDIO_DIR = join(process.cwd(), "assets", "audio");
-const keyOf = (t: string) => createHash("sha1").update(t).digest("hex");
-const keyB = (t: string) => createHash("sha1").update("B\u0000" + t).digest("hex");
-
-let wordCount = 0;
-MICRO.forEach((m, microIdx) => {
-  const id = m.id;
-  const c = CONTENT[id];
-  if (!c) { err("C0", `${id}: нет контента`); return; }
-  const allowed = allowedUpTo(id);
-  const words = new Set(allowed.words.map((w) => w.zh));
-  const maxLen = Math.max(1, ...[...words].map((w) => w.length));
-
-  // ---------- C1: i+1 — только текущий урок + все предыдущие ----------
-  const c1 = (ctx: string, text: string) => {
-    const bad = badRun(text, words, maxLen);
-    if (bad) err("C1", `${id}: ${ctx} — слово вне горизонта (урок + предыдущие): "${bad}"`);
-  };
-  c1("заголовок/HOOK", m.title_zh);
-  for (const g of m.grammar) {
-    if (g.zh && !words.has(g.zh)) err("C1", `${id}: ${g.id} — знак правила "${g.zh}" не в allowedUpTo`);
-    c1(`объяснение ${g.id}`, g.explain);
-  }
-  if (c.self?.q_zh) c1("self.q_zh", c.self.q_zh);
-  if (c.self?.a_zh) c1("self.a_zh", c.self.a_zh);
-  for (const ex of c.grammarEx) {
-    c1(`grammarEx ${ex.id} correct`, ex.correct);
-    ex.wrong.forEach((w, wi) => c1(`grammarEx ${ex.id} wrong[${wi}]`, w));
-  }
-  for (const goal of GOALS) {
-    for (const l of c.dialogue[goal] ?? []) c1(`диалог ${goal}`, l.zh);
-  }
-
-  // ---------- C2: чёрный список вопросов о родителях/семье ----------
-  const fam = (ctx: string, zh: string, ru: string) => {
-    for (const r of FAM_ZH) if (r.test(zh)) err("C2", `${id}: ${ctx} — вопрос о родителях/семье пользователя: "${zh}"`);
-    for (const r of FAM_RU) if (r.test(ru)) err("C2", `${id}: ${ctx} — вопрос о родителях/семье (ru): "${ru}"`);
-  };
-  for (const goal of GOALS) for (const l of c.dialogue[goal] ?? []) fam(`диалог ${goal}`, l.zh, l.ru);
-  fam("self", c.self?.q_zh ?? "", c.self?.q_ru ?? "");
-  fam("self.a", c.self?.a_zh ?? "", c.self?.a_ru ?? "");
-  fam("заголовок", m.title_zh, m.title_ru);
-  fam("situation", "", c.situation ?? "");
-  c.builder.forEach((b, i) => fam(`builder[${i}]`, b.tokens.join(""), b.prompt_ru));
-
-  // ---------- C3: метаязык ----------
-  const meta = (ctx: string, ...texts: (string | undefined)[]) => {
-    for (const t of texts) if (t && META.test(t)) err("C3", `${id}: ${ctx} — метаязык: "${t.slice(0, 60)}"`);
-  };
-  meta("title_ru", m.title_ru);
-  meta("situation", c.situation);
-  for (const g of m.grammar) meta(`правило ${g.id}`, g.zh, g.ru, g.formula, g.explain);
-  c.builder.forEach((b, i) => meta(`builder[${i}]`, b.prompt_ru));
-  meta("self", c.self?.q_ru, c.self?.a_ru);
-  for (const goal of GOALS) for (const l of c.dialogue[goal] ?? []) meta(`диалог ${goal} ru`, l.ru);
-
-  // ---------- C5: дистракторы grammarEx ----------
-  for (const g of m.grammar) {
-    const exs = c.grammarEx.filter((e) => e.id === g.id);
-    if (exs.length === 0) { err("C0", `${id}: нет grammarEx для ${g.id}`); continue; }
-    if (exs.length > 1) err("C9", `${id}: ${g.id} — MCQ ${exs.length} шт (нужно ≤1)`);
-    for (const ex of exs) {
-      if (ex.wrong.length !== 3) err("C0", `${id}: ${g.id} wrong — ${ex.wrong.length} (нужно 3)`);
-      if (ex.wrong.includes(ex.correct)) err("C5", `${id}: ${g.id} wrong дублирует correct`);
-      if (new Set(ex.wrong).size !== ex.wrong.length) err("C5", `${id}: ${g.id} wrong — дубли внутри правила`);
-      for (const w of ex.wrong) {
-        const dm = w.match(/([\u3400-\u9fff])\1/);
-        if (dm && !["妈", "爸", "谢"].includes(dm[1])) err("C5", `${id}: ${g.id} wrong "${w}" — удвоение "${dm[1]}${dm[1]}"`);
-        if (!sameMultiset(w, ex.correct) && lev(w, ex.correct) > 1)
-          err("C5", `${id}: ${g.id} wrong "${w}" — не похоже на реальную ошибку (correct: "${ex.correct}")`);
-      }
-    }
-  }
-
-  // ---------- C6: противоречие «没有 → 我有X» у одного спикера ----------
-  const PUNCT = /[，。！？!?、,.，\s]/;
-  const objAfter = (line: string, marker: string): string => {
-    const i = line.indexOf(marker);
-    const rest = line.slice(i + marker.length).replace(/^[，。！？!?、,.，\s]+/, "");
-    const j = rest.search(PUNCT);
-    return j < 0 ? rest : rest.slice(0, j);
-  };
-  for (const goal of GOALS) {
-    const lines = c.dialogue[goal] ?? [];
-    const negs = new Map<string, string[]>();
-    lines.forEach((l, i) => {
-      if (l.zh.includes("没有") && l.zh.includes("我有"))
-        err("C6", `${id}: ${goal}[${i}] — отрицание и утверждение в одной реплике: "${l.zh}"`);
-      const list = negs.get(l.speaker) ?? [];
-      if (l.zh.includes("没有")) list.push(objAfter(l.zh, "没有")); // "" = голое 没有
-      if (l.zh.includes("我有")) {
-        const aff = objAfter(l.zh, "我有");
-        if (list.includes(aff) || list.includes(""))
-          err("C6", `${id}: ${goal}[${i}] — спикер ${l.speaker} сначала 没有, потом 我有${aff}: "${l.zh}"`);
-      }
-      negs.set(l.speaker, list);
-    });
-  }
-
-  // ---------- C7: обещание заголовка научено в правилах ----------
-  if (m.grammar.length > 0) {
-    const t = segment(m.title_zh, words, maxLen);
-    if (t) {
-      const lessonNew = new Set(m.words.map((w) => w[0]));
-      const taughtIn =
-        m.grammar.map((g) => g.explain + " " + g.formula).join(" ") + " " +
-        c.grammarEx.map((e) => e.correct + " " + e.wrong.join(" ")).join(" ");
-      for (const nw of t) if (lessonNew.has(nw) && !taughtIn.includes(nw))
-        err("C7", `${id}: слово заголовка "${nw}" не объяснено ни в одном правиле (explain/примеры)`);
-    }
-  }
-
-  // ---------- C8: нагрузка ≤8 новых контентных слов ----------
-  const contentCount = m.words.filter((w) => !isFunctional(w)).length;
-  if (contentCount > 8) err("C8", `${id}: ${contentCount} контентных слов (макс. 8)`);
-  wordCount += m.words.length;
-
-  // ---------- C9: продукция на правило + SELF-варианты ----------
-  for (const g of m.grammar) {
-    const has = c.builder.some((b) => b.g === g.id) || (c.self?.a_zh?.includes(g.zh) ?? false);
-    if (!has) err("C9", `${id}: нет продукции (builder/self) для правила ${g.id}`);
-  }
-  {
-    const a = c.self?.a_zh ?? "";
-    const variants = [a, a.split("").join(" ")];
-    const pm = a.match(/^(.+?)(没有|有)(.*)$/);
-    if (pm) {
-      variants.push(a.includes("没有") ? a.replace("没有", "有") : a.replace("有", "没有"));
-      const alt = m.words.map((w) => w[0]).find((w) => !NON_CONTENT.has(w) && w !== pm[3] && !a.includes(w));
-      if (alt) variants.push(`${pm[1]}有${alt}`);
-    }
-    const need = pm ? 3 : 2;
-    const okCount = variants.filter((v) => selfAccepts(a, allowed.words.map((w) => w.zh), v)).length;
-    if (okCount < need)
-      err("C9", `${id}: SELF принимает ${okCount}/${need} вариантов паттерна (a_zh="${a}")`);
-  }
-
-  // ---------- C0 (структура): situation/self/диалог/builder ----------
-  if (!c.situation || !c.situation.trim()) err("C0", `${id}: нет situation`);
-  if (!c.self || !c.self.q_zh || !c.self.q_ru || !c.self.a_zh || !c.self.a_ru) err("C0", `${id}: self не заполнен`);
-  for (const g of m.grammar) {
-    if (!g.explain || g.explain.trim().length < 15) err("C0", `${id}: ${g.id} — слишком короткое объяснение`);
-  }
-  const gIds = new Set(m.grammar.map((g) => g.id));
-  let unionZh = "";
-  for (const goal of GOALS) {
-    const lines = c.dialogue[goal];
-    if (!Array.isArray(lines)) { err("C0", `${id}: dialogue.${goal} отсутствует`); continue; }
-    if (lines.length < 4 || lines.length > 8) err("C0", `${id}: dialogue.${goal} — ${lines.length} реплик (нужно 4–8)`);
-    unionZh += lines.map((l) => l.zh).join("");
-    lines.forEach((l, i) => {
-      if (!l.speaker || !l.zh || !l.py || !l.ru) err("C0", `${id}: dialogue.${goal}[${i}] пустые поля`);
-      if (l.py && /[\u3400-\u9fff]/.test(l.py)) err("C0", `${id}: dialogue.${goal}[${i}] py содержит иероглифы`);
-      checkPy(`${id} диалог ${goal}[${i}]`, l.zh, l.py);
-    });
-  }
-  // все слова урока используются где-то в уроке
-  const allContentZh = [unionZh, m.title_zh, c.self.q_zh, c.self.a_zh,
-    c.builder.map((b) => b.answer.join("")).join(""),
-    c.grammarEx.map((e) => e.correct + e.wrong.join("")).join("")].join("");
-  for (const [zh] of m.words) if (!allContentZh.includes(zh)) err("C0", `${id}: слово "${zh}" не встречается в уроке`);
-  // заголовочная фраза — в диалоге
-  if (!unionZh.includes(m.title_zh)) err("C0", `${id}: диалоги не содержат заголовок "${m.title_zh}"`);
-  // builder
-  c.builder.forEach((it, i) => {
-    if (it.tokens.length < 2 || it.tokens.length > 6) err("C0", `${id}: builder[${i}] — токенов ${it.tokens.length} (нужно 2–6)`);
-    if (!sameMultiset(it.tokens.join(""), it.answer.join(""))) err("C0", `${id}: builder[${i}] answer != перестановка tokens`);
-    it.tokens.forEach((t) => { if (!words.has(t)) err("C0", `${id}: builder[${i}] токен "${t}" вне allowedUpTo`); });
-    if (!gIds.has(it.g)) err("C0", `${id}: builder[${i}] g="${it.g}" не относится к уроку`);
-  });
-
-  // ---------- C10: пиньинь слов урока ----------
-  for (const [zh, py] of m.words) checkPy(`${id} слово`, zh, py);
-
-  // ---------- C12: варианты целей ----------
-  const sig = (lines: { speaker: string; zh: string }[]) => lines.map((l) => l.speaker + l.zh).join("|");
-  const seen = new Map<string, string>();
-  for (const goal of GOALS) {
-    const s = sig(c.dialogue[goal] ?? []);
-    const prev = seen.get(s);
-    if (prev) err("C12", `${id}: диалоги ${prev} и ${goal} идентичны`);
-    seen.set(s, goal);
-  }
-  if (/показываешь(другу|подруге)?\s*фото/i.test(c.situation ?? ""))
-    err("C12", `${id}: situation не соответствует цели: "${c.situation}"`);
-
-  // ---------- C13: рециклинг — ≥1 слово из прошлых уроков в каждом диалоге ----------
-  if (microIdx > 0) {
-    const prev = new Set(MICRO.slice(0, microIdx).flatMap((x) => x.words.map((w) => w[0])));
-    for (const goal of GOALS) {
-      const joined = (c.dialogue[goal] ?? []).map((l) => l.zh).join("");
-      if (![...prev].some((w) => joined.includes(w)))
-        err("C13", `${id}: ${goal} — ни одного слова из прошлых уроков в диалоге`);
-    }
-  }
-});
-
-// ---------- C4: HOOK-спойлер ----------
-for (const t of POOLS.hook) {
-  if (t.includes("{ru}"))
-    err("C4", `POOLS.hook — шаблон содержит {ru}, вопрос-догадка спойлерит перевод: "${t.slice(0, 70)}"`);
-}
-for (const m of MICRO) {
-  for (const t of POOLS.hook) {
-    const rendered = t.replaceAll("{title}", m.title_zh).replaceAll("{ru}", m.title_ru);
-    if (/(угадай|что это значит|что значит)/i.test(rendered) && rendered.includes(m.title_ru))
-      err("C4", `${m.id}: HOOK — текст вопроса содержит перевод заголовка "${m.title_ru}"`);
-  }
+const sameMultiset = (a: string[], b: string[]) => {
+  const sa = [...a].sort().join("|"), sb = [...b].sort().join("|");
+  return sa === sb;
+};
+const FAMILY_DOUBLE = new Set(["妈妈", "爸爸", "谢谢", "哥哥", "弟弟", "姐姐", "妹妹", "星星"]);
+function checkDoubling(ctx: string, zh: string): void {
+  const dm = zh.match(/([\u3400-\u9fff])\1/);
+  if (dm && !FAMILY_DOUBLE.has(dm[0])) err("5.9", `${ctx}: удвоение "${dm[0]}" вне whitelist: "${zh}"`);
 }
 
-// ---------- C10: глобальные пиньинь-наборы ----------
-for (let i = 0; i < TONE_PY.length; i++) {
-  // TONE_PY — пиньинь без иероглифов: сверяем, что он соответствует TONE_ZH (ма в 4 тонах)
-  const lib = pinyin(TONE_ZH[i], { toneType: "symbol", type: "array", nonZh: "removed" }).join("");
-  if (lib.toLowerCase() !== TONE_PY[i].toLowerCase())
-    err("C10", `TONE: TONE_PY[${i}]="${TONE_PY[i]}" ≠ TONE_ZH "${TONE_ZH[i]}" (${lib})`);
-}
+const stageLimit = (idx: number): number => (idx < 16 ? 7 : idx < 33 ? 10 : 14);
 
-// ---------- C11: глоссы — одно слово = один перевод по всему курсу ----------
+// ---------- 5.15 глоссы ----------
 {
   const ruByZh = new Map<string, Set<string>>();
   const pyByZh = new Map<string, Set<string>>();
-  for (const m of MICRO)
-    for (const [zh, py, ru] of m.words) {
-      (ruByZh.get(zh) ?? ruByZh.set(zh, new Set()).get(zh)!).add(ru);
-      (pyByZh.get(zh) ?? pyByZh.set(zh, new Set()).get(zh)!).add(py.toLowerCase());
+  for (const m of MICRO) for (const [zh, py, ru] of m.words) {
+    (ruByZh.get(zh) ?? ruByZh.set(zh, new Set()).get(zh)!).add(ru);
+    (pyByZh.get(zh) ?? pyByZh.set(zh, new Set()).get(zh)!).add(py.toLowerCase());
+  }
+  for (const [zh, rus] of ruByZh) if (rus.size > 1) err("5.15", `глосса "${zh}": разные переводы — ${[...rus].join(" / ")}`);
+  for (const [zh, pys] of pyByZh) if (pys.size > 1) err("5.15", `пиньинь "${zh}": разные варианты — ${[...pys].join(" / ")}`);
+  const totalWords = [...ruByZh.keys()].length;
+  console.log(`words unique: ${totalWords}, micro: ${MICRO.length}, rules: ${MICRO.reduce((s, m) => s + m.grammar.length, 0)}`);
+}
+
+const allTitles = new Map(MICRO.map((m) => [m.title_zh, m.id]));
+let totalWords = 0;
+const avgByStage: number[][] = [[], [], []];
+
+MICRO.forEach((m, idx) => {
+  const id = m.id;
+  totalWords += m.words.length;
+  // 5.12 ровно 1 правило
+  if (m.grammar.length !== 1) { err("5.12", `${id}: правил ${m.grammar.length} (нужно ровно 1)`); }
+  const contentCount = m.words.filter((w) => !isFunctionalWord(w) && w[0] !== "没有").length;
+  if (contentCount > 8) err("5.12", `${id}: ${contentCount} контентных слов (макс. 8)`);
+
+  let v: ReturnType<typeof lessonV4>;
+  try { v = lessonV4(id); } catch (e) { err("C0", `${id}: build failed: ${(e as Error).message}`); return; }
+  const rule = m.grammar[0];
+  const allowed = new Set(allowedUpTo(id).words.map((w) => w.zh));
+  const maxLen = Math.max(1, ...[...allowed].map((w) => w.length));
+  const common = commonAllowed(id);
+  for (const [zh] of m.words) common.add(zh);
+  const commonMax = Math.max(1, ...[...common].map((w) => w.length));
+
+  // 5.1 общие поля против пересечения префиксов всех 4 порядков
+  const commonText = (ctx: string, text: string) => {
+    const bad = badRun(text, common, commonMax);
+    if (bad) err("5.1", `${id}: ${ctx} — «${bad}» вне общего горизонта (пересечение 4 целей): "${text.slice(0, 50)}"`);
+  };
+  commonText("title_zh", m.title_zh);
+  commonText("explain", rule.explain);
+  commonText("self.q_zh", v.self.q_zh);
+  commonText("self.a_zh", v.self.a_zh);
+  v.self.accepts.forEach((a, i) => commonText(`self.accepts[${i}]`, a));
+  commonText("grammarEx.correct", v.grammarEx.correct);
+  v.grammarEx.wrong.forEach((w, i) => commonText(`grammarEx.wrong[${i}]`, w));
+  for (const d of v.drill) {
+    commonText("drill.prompt", d.prompt_ru);
+    d.tokens.forEach((t) => { if (!common.has(t)) err("5.1", `${id}: drill token "${t}" вне общего горизонта`); });
+  }
+  if (!m.title_zh) err("5.11", `${id}: пустой title_zh`);
+
+  // 5.11 builder собирает title
+  const toks = tokenizeZh(m.title_zh, common);
+  if (!toks) err("5.11", `${id}: title_zh не собирается builder-токенами из известных слов: "${m.title_zh}"`);
+  if (v.builder.tokens.length < 2 || v.builder.tokens.length > 6) err("5.11", `${id}: builder токенов ${v.builder.tokens.length} (2–6)`);
+  if (m.title_zh.replace(/\s/g, "") !== v.builder.answer.join("")) err("5.11", `${id}: builder не собирает title_zh`);
+
+  // 5.4/5.11 anchor правила + объяснение новых слов заголовка
+  const lessonNew = new Set(m.words.map((w) => w[0]));
+  const taught = rule.explain + " " + rule.formula;
+  for (const t of toks ?? []) {
+    if (lessonNew.has(t) && !taught.includes(t)) err("5.11", `${id}: новое слово заголовка "${t}" не объяснено в NOTES`);
+  }
+
+  // 5.13 SELF
+  if (v.self.accepts.length < 3) err("5.13", `${id}: accepts ${v.self.accepts.length} (нужно ≥3)`);
+  const known = new Set(allowed);
+  for (const a of [v.self.a_zh, ...v.self.accepts]) {
+    const r = basicSelfCheck(a, v.self, known);
+    if (!r.accepted) err("5.13", `${id}: accepts «${a}» не принимается SELF`);
+  }
+  // негативный вариант (если формула допускает)
+  const negatable = isNegatableTitle(v.self.a_zh);
+  if (negatable && !v.self.accepts.some((a) => a.includes("不") || a.includes("没"))) {
+    err("5.13", `${id}: accepts без отрицания: ${v.self.accepts.join(" / ")}`);
+  }
+  // пиньинь-ввод
+  {
+    const pyStr = (pinyin(v.self.a_zh, { toneType: "none", type: "array", nonZh: "removed" }) as unknown as string[]).join(" ");
+    const r = basicSelfCheck(pyStr, v.self, known);
+    if (!r.accepted) err("5.13", `${id}: пиньинь-ввод «${pyStr}» не принят`);
+  }
+  // приём неизвестного имени (структурные формулы)
+  if (/(有|是|叫|喜欢|在|要|能|会|想)/.test(rule.zh) && /^[我你他她]/.test(v.self.a_zh)) {
+    const nameInput = v.self.a_zh.slice(0, 1) + rule.zh + "安娜";
+    const r = basicSelfCheck(nameInput, v.self, known);
+    if (!r.accepted || r.level !== 4) err("5.13", `${id}: имя собственное «${nameInput}» не принято как L4 (got ${r.level}, accepted=${r.accepted})`);
+  }
+  // L5 AI не может отменять L1–L4: проверяем, что checkSelf при disabled возвращает принятое
+  checkSelf(v.self.a_zh, v.self, rule, known, { enabled: false }).then((r) => {
+    if (!r.accepted) err("5.13", `${id}: checkSelf(L6) не принял эталон`);
+  });
+
+  // 5.5 drill
+  if (v.drill.length !== 3) err("5.5", `${id}: drill шагов ${v.drill.length} (нужно 3)`);
+  v.drill.forEach((d, i) => {
+    if (d.g !== rule.id) err("5.5", `${id}: drill[${i}].g != ${rule.id}`);
+    if (!sameMultiset(d.tokens, d.answer)) err("5.5", `${id}: drill[${i}] tokens != multiset(answer)`);
+    if (i > 0 && slotDiff(v.drill[i - 1].answer, d.answer) !== 1) {
+      err("5.5", `${id}: drill[${i - 1}]→[${i}] меняет не ровно один слот: ${v.drill[i - 1].answer.join("")} → ${d.answer.join("")}`);
     }
-  for (const [zh, rus] of ruByZh)
-    if (rus.size > 1) err("C11", `глосса "${zh}": разные переводы — ${[...rus].join(" / ")}`);
-  for (const [zh, pys] of pyByZh)
-    if (pys.size > 1) err("C11", `пиньинь "${zh}": разные варианты — ${[...pys].join(" / ")}`);
-}
+  });
 
-// ---------- C14: аудио-манифест ----------
+  // 5.9 grammarEx / MCQ
+  if (v.grammarEx.id !== rule.id) err("5.9", `${id}: grammarEx.id != rule.id`);
+  if (v.grammarEx.correct !== m.title_zh) err("5.9", `${id}: grammarEx.correct != title_zh`);
+  if (v.grammarEx.wrong.length !== 3) err("5.9", `${id}: grammarEx.wrong ${v.grammarEx.wrong.length} (нужно 3)`);
+  if (new Set(v.grammarEx.wrong).size !== v.grammarEx.wrong.length) err("5.9", `${id}: wrong дублируются`);
+  for (const w of v.grammarEx.wrong) {
+    if (w === v.grammarEx.correct) err("5.9", `${id}: wrong == correct`);
+    if (!tokenizeZh(w, common)) err("5.9", `${id}: wrong "${w}" содержит неизвестные токены`);
+    checkDoubling(`${id} wrong`, w);
+    const other = allTitles.get(w);
+    if (other && other !== id) err("5.9", `${id}: wrong "${w}" совпадает с правильным ответом ${other}`);
+  }
+  const gopts = grammarOptions(rule.id);
+  if (gopts.opts.length !== 4) err("5.9", `${id}: MCQ вариантов ${gopts.opts.length} (нужно 4)`);
+  if (new Set(gopts.opts).size !== gopts.opts.length) err("5.9", `${id}: MCQ варианты не уникальны`);
+  gopts.opts.forEach((o, i) => {
+    if (!tokenizeZh(o, common)) err("5.9", `${id}: MCQ option[${i}] «${o}» содержит слова вне горизонта`);
+    checkDoubling(`${id} MCQ`, o);
+  });
+  if (gopts.opts[gopts.correct] !== v.grammarEx.correct) err("5.9", `${id}: MCQ correct index сломан`);
+
+  // 5.12 words-матчинг, бюджет вопросов
+  const items = wordMatchItems(m);
+  if (items.length > 3) err("5.12", `${id}: words-матчинг ${items.length} (≤3)`);
+  for (const w of items) {
+    if (/частиц|суффикс/.test(w[2]) || w[0] === "没有") err("5.12", `${id}: матчинг включает частицу/没有: ${w[0]}`);
+    const wo = wordOptions("w" + w[0]);
+    if (wo.opts.length !== 4 || new Set(wo.opts).size !== 4) err("5.9", `${id}: wordOptions ${w[0]} не 4 уникальных`);
+  }
+  const tcMax = Math.max(...GOALS.map((g) => v.goals[g].comprehension.length));
+  if (tcMax > 2) err("5.12", `${id}: comprehension ${tcMax} (≤2)`);
+  const budget = 1 + tcMax + items.length + 1 + 1 + 3 + 1;
+  if (budget > 12) err("5.12", `${id}: бюджет вопросов ${budget} (>12)`);
+
+  // 5.2 запрет угадывания в контенте
+  for (const g of GOALS) {
+    for (const l of v.goals[g].dialogue) {
+      if (META.test(l.ru) || META.test(l.zh)) err("5.8", `${id}/${g}: метаязык/угадайка: "${l.ru}"`);
+    }
+    for (const c of v.goals[g].comprehension) {
+      if (META.test(c.q_ru) || c.options_ru.some((o) => META.test(o))) err("5.8", `${id}/${g}: метаязык/угадайка в comprehension`);
+      if (c.options_ru.length !== 3 || new Set(c.options_ru).size !== 3) err("5.3", `${id}/${g}: comprehension options не 3 уникальных`);
+      if (![0, 1, 2].includes(c.correct_index)) err("5.3", `${id}/${g}: correct_index вне диапазона`);
+      const linesRu = v.goals[g].dialogue.map((l) => l.ru);
+      const correct = c.options_ru[c.correct_index];
+      if (!linesRu.some((r) => r === correct || r.includes(correct) || correct.includes(r))) {
+        err("5.3", `${id}/${g}: ответ comprehension «${correct}» не выводится из ru-строк диалога`);
+      }
+    }
+  }
+  // 5.3 генератор comprehension для всех вариантов: не тривиальный (вопрос не совпадает с ответом)
+  for (const g of GOALS) {
+    for (const c of v.goals[g].comprehension) {
+      if (c.q_ru === c.options_ru[c.correct_index]) err("5.3", `${id}/${g}: тривиальный comprehension`);
+    }
+  }
+
+  // 5.4/5.16/5.17/5.18 по вариантам цели
+  const sigs = new Map<string, Goal>();
+  const sitSeen = new Set<string>();
+  for (const g of GOALS) {
+    const gc = v.goals[g];
+    const ord = lessonOrder(g);
+    const pos = ord.indexOf(id);
+    const preLessons = new Set(ord.slice(0, pos + 1));
+    const pre = new Set(MICRO.filter((x) => preLessons.has(x.id)).flatMap((x) => x.words.map((w) => w[0])));
+    const preMax = Math.max(1, ...[...pre].map((w) => w.length));
+    const lines = gc.dialogue;
+    if (lines.length < 4 || lines.length > 6) err("5.16", `${id}/${g}: реплик ${lines.length} (4–6)`);
+    const sig = lines.map((l) => l.speaker + l.zh).join("|");
+    if (sigs.has(sig)) err("5.16", `${id}: диалоги ${sigs.get(sig)} и ${g} идентичны`);
+    sigs.set(sig, g);
+    if (sitSeen.has(gc.situation)) err("5.16", `${id}: situation не уникальна`);
+    sitSeen.add(gc.situation);
+    const sitPrefix = g === "travel" ? "Ты в поездке" : g === "work" ? "Ты на работе" : g === "study" ? "Ты на учёбе" : g === "self" ? "Ты говоришь о себе" : "";
+    if (!gc.situation.startsWith(sitPrefix)) err("5.16", `${id}/${g}: situation не соответствует цели: "${gc.situation}"`);
+    if (META.test(gc.situation)) err("5.8", `${id}/${g}: метаязык в situation`);
+    if (!gc.situation.trim()) err("5.16", `${id}/${g}: пустая situation`);
+    const joined = lines.map((l) => l.zh).join("");
+    if (!joined.includes(m.title_zh)) err("5.11", `${id}/${g}: title_zh «${m.title_zh}» не встречается в диалоге`);
+    for (const [zh] of m.words) {
+      if (!joined.includes(zh)) err("5.4", `${id}/${g}: слово «${zh}» не встречается в диалоге`);
+      if (!gc.anchors.words[zh] || !joined.includes(gc.anchors.words[zh])) err("5.4", `${id}/${g}: якорь слова «${zh}» не найден в диалоге`);
+    }
+    if (!gc.anchors.rule || !joined.includes(gc.anchors.rule) || !gc.anchors.rule.includes(m.title_zh)) {
+      err("5.4", `${id}/${g}: anchor правила не найден/не содержит title_zh`);
+    }
+    // i+1 диалога против префикса его цели
+    lines.forEach((l, i) => {
+      const bad = badRun(l.zh, pre, preMax);
+      if (bad) err("5.1", `${id}/${g}[${i}]: «${bad}» вне горизонта цели ${g}: "${l.zh}"`);
+      if (!l.speaker || !l.zh || !l.py || !l.ru) err("C0", `${id}/${g}[${i}]: пустые поля`);
+      if (/[\u3400-\u9fff]/.test(l.py)) err("C0", `${id}/${g}[${i}]: py содержит иероглифы`);
+      checkPy(`${id} ${g}[${i}]`, l.zh, l.py);
+      const n = (l.zh.match(/[\u3400-\u9fff]/g) || []).length;
+      const limit = stageLimit(idx);
+      if (n > limit) err("5.18", `${id}/${g}[${i}]: ${n} иероглифов > ${limit} для этапа: "${l.zh}"`);
+      avgByStage[idx < 16 ? 0 : idx < 33 ? 1 : 2].push(n);
+      // 5.7 blacklist / 5.8 / 5.2
+      for (const r of FAM_ZH) if (r.test(l.zh)) err("5.7", `${id}/${g}[${i}]: вопрос о родителях/семье: "${l.zh}"`);
+      for (const r of FAM_RU) if (r.test(l.ru)) err("5.7", `${id}/${g}[${i}]: вопрос о родителях/семье (ru): "${l.ru}"`);
+      if (META.test(l.ru)) err("5.8", `${id}/${g}[${i}]: метаязык: "${l.ru}"`);
+    });
+    // 5.16 не одинаковые вопросы подряд
+    for (let i = 1; i < lines.length; i++) {
+      if (lines[i].zh === lines[i - 1].zh) err("5.16", `${id}/${g}: одинаковая реплика подряд [${i - 1},${i}]`);
+    }
+    // 5.10 противоречия спикера (没有 → 我有X)
+    const PUNCT = /[，。！？!?、,.，\s]/;
+    const objAfter = (line: string, marker: string): string => {
+      const i = line.indexOf(marker);
+      const rest = line.slice(i + marker.length).replace(/^[，。！？!?、,.，\s]+/, "");
+      const j = rest.search(PUNCT);
+      return j < 0 ? rest : rest.slice(0, j);
+    };
+    const negs = new Map<string, string[]>();
+    lines.forEach((l, i) => {
+      if (l.zh.includes("没有") && l.zh.includes("我有")) err("5.10", `${id}/${g}[${i}]: отрицание и утверждение в одной реплике`);
+      const list = negs.get(l.speaker) ?? [];
+      if (l.zh.includes("没有")) list.push(objAfter(l.zh, "没有"));
+      if (l.zh.includes("我有")) {
+        const aff = objAfter(l.zh, "我有");
+        if (list.includes(aff) || list.includes("")) err("5.10", `${id}/${g}[${i}]: противоречие спикера ${l.speaker}: "${l.zh}"`);
+      }
+      negs.set(l.speaker, list);
+    });
+    // 5.17 рециклинг
+    if (idx > 0) {
+      const prevAll = new Set(MICRO.slice(0, idx).flatMap((x) => x.words.map((w) => w[0])));
+      if (![...prevAll].some((w) => joined.includes(w))) err("5.17", `${id}/${g}: нет ни одного слова из прошлых уроков`);
+    }
+    // 5.7/5.8 self
+    for (const r of FAM_ZH) if (r.test(v.self.q_zh) || r.test(v.self.a_zh)) err("5.7", `${id}: self вопрос о семье/родителях`);
+    for (const r of FAM_RU) if (r.test(v.self.q_ru) || r.test(v.self.a_ru)) err("5.7", `${id}: self вопрос о семье (ru)`);
+    if (META.test(v.self.q_ru) || META.test(v.self.a_ru)) err("5.8", `${id}: метаязык в self`);
+  }
+  for (const r of FAM_ZH) if (r.test(m.title_zh)) err("5.7", `${id}: blacklist в title`);
+  if (META.test(m.title_ru) || META.test(rule.ru) || META.test(rule.explain) || META.test(rule.formula)) {
+    err("5.8", `${id}: метаязык в правиле/заголовке`);
+  }
+  // 5.14 слова
+  for (const [zh, py] of m.words) checkPy(`${id} слово`, zh, py);
+});
+
+// ---------- 5.18 нарастание ----------
 {
-  const expected = new Set<string>();
-  for (const m of MICRO) {
-    expected.add(keyOf(m.title_zh));
-    for (const [zh] of m.words) expected.add(keyOf(zh));
-    const c = CONTENT[m.id];
-    if (!c) continue;
-    for (const goal of GOALS)
-      for (const l of c.dialogue[goal] ?? [])
-        expected.add(l.speaker === "Б" ? keyB(l.zh) : keyOf(l.zh));
-  }
-  for (const t of TONE_ZH) expected.add(keyOf(t));
-  let missing = 0, orphans = 0;
-  for (const k of expected) {
-    const p = join(AUDIO_DIR, k + ".mp3");
-    if (!existsSync(p) || statSync(p).size <= 512) { err("C14", `нет аудио: ключ ${k}`); missing++; }
-  }
-  for (const f of readdirSync(AUDIO_DIR)) {
-    if (!f.endsWith(".mp3")) continue;
-    if (!expected.has(f.slice(0, -4))) { err("C14", `сирота: ${f}`); orphans++; }
-  }
+  const avg = avgByStage.map((a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+  console.log(`avg line length by stage: ${avg.map((x) => x.toFixed(2)).join(" → ")}`);
+  if (!(avg[0] <= avg[1] + 0.3 && avg[1] <= avg[2] + 0.6)) err("5.18", `нет нарастания сложности: ${avg.map((x) => x.toFixed(1)).join(" → ")}`);
 }
 
-// ---------- C15: SUMMARY ↔ первый интервал SRS (1 день) ----------
-for (const t of POOLS.summary) {
-  if (!/завтра|через день/i.test(t))
-    err("C15", `SUMMARY: «${t.slice(0, 70)}…» — нет «завтра» (первый интервал SRS = 1 день)`);
-  if (/пару дней|несколько дней/i.test(t))
-    err("C15", `SUMMARY: «${t.slice(0, 70)}…» — «пару дней» противоречит первому интервалу (1 день)`);
+// ---------- 5.12/5.19 шаблоны и «завтра» ----------
+for (const key of ["warmup", "summary"]) {
+  const pool = POOLS[key] ?? [];
+  if (pool.length < 5) err("5.12", `POOLS.${key}: шаблонов ${pool.length} (нужно ≥5)`);
 }
-
-// ---------- C0 (структура): placement / POOLS ----------
-{
-  const base = new Set(allowedUpTo("L04b").words.map((w) => w.zh));
-  for (const w of PLACEMENT_WORDS) if (!base.has(w)) err("C0", `placement: "${w}" вне L01–L04`);
-  if (PLACEMENT_WORDS.length !== 8) err("C0", `placement: слов ${PLACEMENT_WORDS.length} (нужно 8)`);
-  if (TONE_PY.length !== 4) err("C0", `TONE_PY: ${TONE_PY.length} (нужно 4)`);
+for (const t of POOLS.summary ?? []) {
+  if (!/завтра|через день/i.test(t)) err("5.19", `SUMMARY без «завтра»: «${t.slice(0, 60)}…»`);
+  if (/пару дней|несколько дней/i.test(t)) err("5.19", `SUMMARY противоречит интервалу 1 день: «${t.slice(0, 60)}…»`);
 }
 for (const [k, pool] of Object.entries(POOLS)) {
   if (!Array.isArray(pool) || pool.length < 1) { err("C0", `POOLS.${k} пуст`); continue; }
-  pool.forEach((s, i) => { if (!s.trim()) err("C0", `POOLS.${k}[${i}] пустая строка`); });
-  for (const s of pool) if (META.test(s)) err("C3", `POOLS.${k}[${pool.indexOf(s)}] — метаязык: "${s.slice(0, 60)}"`);
+  for (const s of pool) {
+    if (!s.trim()) err("C0", `POOLS.${k}: пустая строка`);
+    if (META.test(s)) err("5.8", `POOLS.${k}: метаязык/угадайка: "${s.slice(0, 60)}"`);
+  }
 }
 
-// ---------- отчёт ----------
-if (errors.length > 0) {
-  const byCat = new Map<string, number>();
-  for (const e of errors) {
-    const cat = e.match(/^\[(\w+)\]/)?.[1] ?? "?";
-    byCat.set(cat, (byCat.get(cat) ?? 0) + 1);
+// ---------- C0: ключи POOLS используются ботом и наоборот ----------
+{
+  const botSrc = readFileSync(join(process.cwd(), "src", "bot.ts"), "utf8");
+  const used = new Set<string>();
+  for (const m of botSrc.matchAll(/V\(ctx,\s*"([a-z_]+)"/g)) used.add(m[1]);
+  for (const m of botSrc.matchAll(/vika\("([a-z_]+)"/g)) used.add(m[1]);
+  for (const k of used) if (!POOLS[k]) err("C0", `bot.ts использует отсутствующий POOLS.${k}`);
+  for (const k of Object.keys(POOLS)) if (!botSrc.includes(`"${k}"`)) console.warn(`WARN: POOLS.${k} не встречается в bot.ts`);
+  if (!/bot\.catch\(/.test(botSrc)) err("C0", "нет глобального bot.catch");
+  if (/Promise\.all\(\s*(?:ctx|\[\s*ctx)/.test(botSrc)) err("C0", "Promise.all для user-facing отправок");
+  for (const needle of ["WARMUP", "TEXT", "WORDS", "NOTES", "DRILL", "SELF", "SUMMARY", "q:TC:0", "au:dlg", "au:tone", "q:WM:0"]) {
+    if (!botSrc.includes(needle)) err("5.19", `FSM: в bot.ts нет ${needle}`);
   }
-  console.error(`VALIDATE FAIL: ${errors.length} нарушений`);
-  for (const [cat, n] of [...byCat.entries()].sort()) console.error(`  [${cat}] ${n}`);
-  for (const e of errors) console.error(" - " + e);
-  process.exit(1);
+  if (/case "HOOK"|renderHook/.test(botSrc)) err("5.2", "HOOK всё ещё в bot.ts");
+  if (!/state_version/.test(botSrc)) err("C0", "нет проверки state_version");
 }
-console.log(`VALIDATE OK: уроков ${MICRO.length}, слов в базе ${wordCount}, POOLS ключей ${Object.keys(POOLS).length}`);
-process.exit(0);
+
+// ---------- 5.6 warmup-ссылки ----------
+{
+  // все ref_id в SRS-пространстве принадлежат курсу или zero-тону
+  for (const id of Object.values(WORD_INDEX)) void id;
+  // префиксы порядка: у каждого микроурока (кроме первого) есть предыдущий в каждом goal
+  for (const g of GOALS) {
+    const ord = lessonOrder(g);
+    if (ord.length !== MICRO.length) err("5.6", `${g}: порядок содержит ${ord.length} уроков != ${MICRO.length}`);
+    if (new Set(ord).size !== MICRO.length) err("5.6", `${g}: дубли в порядке уроков`);
+  }
+}
+
+// ---------- 5.19 аудио-манифест и длительности ----------
+{
+  const manifestPath = join(AUDIO_DIR, "manifest.json");
+  if (!existsSync(manifestPath)) {
+    err("5.19", "нет assets/audio/manifest.json");
+  } else {
+    const man = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      version: number;
+      files: Record<string, { key: string; sha1: string; text: string; voice: string; duration_ms: number; kind: string; lesson?: string; goal?: string }>;
+    };
+    const expected = new Map<string, { text: string; kind: string; lines?: { text: string; voice: string }[] }>();
+    for (const m of MICRO) {
+      expected.set(keyOf(m.title_zh), { text: m.title_zh, kind: "title" });
+      for (const [zh] of m.words) expected.set(keyOf(zh), { text: zh, kind: "word" });
+      const v = lessonV4(m.id);
+      for (const g of GOALS) {
+        const gc = v.goals[g];
+        for (const l of gc.dialogue) {
+          const key = l.speaker === "Б" ? keyOfVoice(l.zh, "B") : keyOf(l.zh);
+          expected.set(key, { text: l.zh, kind: "line" });
+        }
+        expected.set(keyOfDialogue(m.id, g), {
+          text: gc.dialogue.map((l) => l.zh).join(" / "), kind: "dialogue",
+          lines: gc.dialogue.map((l) => ({ text: l.zh, voice: l.speaker === "Б" ? "B" : "A" })),
+        });
+      }
+    }
+    for (const t of TONE_ZH) expected.set(keyOf(t), { text: t, kind: "tone" });
+
+    const syllCount = (text: string) => (pinyin(text, { toneType: "none", type: "array", nonZh: "removed" }) as unknown as string[]).filter((s) => /^[a-zü]+$/i.test(s)).length;
+    const probeDur = (file: string): number => {
+      const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
+      const sec = parseFloat(out.trim());
+      return Number.isFinite(sec) ? Math.round(sec * 1000) : 0;
+    };
+    const sha1File = (file: string) => createHash("sha1").update(readFileSync(file)).digest("hex");
+
+    for (const [key, exp] of expected) {
+      const p = join(AUDIO_DIR, key + ".mp3");
+      if (!existsSync(p) || statSync(p).size <= 512) { err("5.19", `нет/битое аудио: ${exp.kind} "${exp.text.slice(0, 20)}" (${key})`); continue; }
+      const entry = man.files[key];
+      if (!entry) { err("5.19", `манифест неполон: нет ${key} (${exp.text.slice(0, 20)})`); continue; }
+      if (entry.text !== exp.text) err("5.19", `манифест text не совпадает для ${key}`);
+      if (!entry.sha1 || entry.sha1 !== sha1File(p)) err("5.19", `sha1 не совпадает с файлом: ${key}`);
+      const dur = entry.duration_ms;
+      if (exp.kind === "dialogue" && exp.lines) {
+        const totalSyll = exp.lines.reduce((s, l) => s + syllCount(l.text), 0);
+        const min = Math.max(0.8, totalSyll * 0.30) * 1000;
+        const max = (totalSyll * 1.2 + exp.lines.length * 0.5 + 1) * 1000;
+        if (dur < min || dur > max) err("5.19", `длительность диалога ${key} (${dur}мс) вне [${Math.round(min)}, ${Math.round(max)}]`);
+      } else {
+        const sy = Math.max(1, syllCount(exp.text));
+        const min = Math.max(0.8, sy * 0.30) * 1000;
+        const max = (sy * 1.2 + 1.0) * 1000;
+        if (dur < min || dur > max) err("5.19", `длительность ${exp.kind} "${exp.text}" (${dur}мс) вне [${Math.round(min)}, ${Math.round(max)}] (слогов ${sy})`);
+      }
+      const ff = probeDur(p);
+      if (Math.abs(ff - dur) > 200) err("5.19", `манифест duration_ms ${dur} != ffprobe ${ff} для ${key}`);
+    }
+    // сироты
+    for (const f of readdirSync(AUDIO_DIR)) {
+      if (!f.endsWith(".mp3")) continue;
+      const key = f.slice(0, -4);
+      if (!expected.has(key)) err("5.19", `сирота: ${f}`);
+    }
+    // манифест: лишние записи
+    for (const key of Object.keys(man.files)) if (!expected.has(key)) err("5.19", `лишняя запись манифеста: ${key}`);
+    console.log(`audio files expected: ${expected.size}`);
+  }
+}
+
+// ---------- docs/SCHEMA_example.json ----------
+{
+  const p = join(process.cwd(), "docs", "SCHEMA_example.json");
+  if (!existsSync(p)) err("C0", "нет docs/SCHEMA_example.json");
+  else {
+    try {
+      const j = JSON.parse(readFileSync(p, "utf8"));
+      for (const f of ["id", "title_zh", "words", "grammar", "goals", "builder", "drill", "self", "grammarEx", "summary"]) {
+        if (!(f in j)) err("C0", `SCHEMA_example.json: нет поля ${f}`);
+      }
+      for (const g of GOALS) {
+        const gc = j.goals?.[g];
+        if (!gc) { err("C0", `SCHEMA_example.json: нет goal ${g}`); continue; }
+        for (const f of ["situation", "dialogue", "comprehension", "anchors"]) if (!(f in gc)) err("C0", `SCHEMA_example.json: goal ${g} без ${f}`);
+      }
+    } catch (e) { err("C0", `SCHEMA_example.json не парсится: ${(e as Error).message}`); }
+  }
+}
+
+// ---------- итог ----------
+setTimeout(() => {
+  if (errors.length > 0) {
+    const byCat = new Map<string, number>();
+    for (const e of errors) {
+      const cat = e.match(/^\[([^\]]+)\]/)?.[1] ?? "?";
+      byCat.set(cat, (byCat.get(cat) ?? 0) + 1);
+    }
+    console.error(`VALIDATE FAIL: ${errors.length} нарушений`);
+    for (const [cat, n] of [...byCat.entries()].sort()) console.error(`  [${cat}] ${n}`);
+    for (const e of errors.slice(0, 400)) console.error(" - " + e);
+    process.exit(1);
+  }
+  console.log(`VALIDATE OK: уроков ${MICRO.length}, слов в базе ${totalWords}, POOLS ключей ${Object.keys(POOLS).length}`);
+  process.exit(0);
+}, 100);

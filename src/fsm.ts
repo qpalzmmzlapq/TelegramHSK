@@ -1,16 +1,19 @@
-// src/fsm.ts — состояния, порядок уроков, пользователи, прогресс, лимит ДЗ
+// src/fsm.ts — состояния, пользователи, прогресс, streak, план дня
 import { db, nowIso, todayIso } from "./db.js";
-import { MICRO, WORD_INDEX, GRAMMAR_INDEX } from "./data/bot/curriculum.js";
+import { MICRO, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo } from "./data/bot/curriculum.js";
+import { lessonOrder, GOAL_ORDER, GOAL_LABEL } from "./order.js";
+import { setOrderFn } from "./content.js";
+
+setOrderFn(lessonOrder);
 
 export type State =
   | "ONBOARD_LEVEL" | "ONBOARD_GOAL" | "PLACEMENT" | "ZERO_MODULE"
-  | "HOOK" | "WORDS" | "PATTERN" | "DIALOGUE" | "SELF" | "SUMMARY"
+  | "WARMUP" | "TEXT" | "WORDS" | "NOTES" | "DRILL" | "SELF" | "SUMMARY"
   | "SRS_FREE" | "PROGRESS";
 
-export const LESSON_STATES: State[] = ["HOOK", "WORDS", "PATTERN", "DIALOGUE", "SELF", "SUMMARY"];
-
-// Старые состояния (до перехода на HOOK→…→SUMMARY) — при /today безопасно сбрасываем на начало урока.
-export const LEGACY_LESSON_STATES = new Set(["WARMUP", "THEORY", "LISTENING", "PRACTICE", "HOMEWORK"]);
+export const LESSON_STATES: State[] = ["WARMUP", "TEXT", "WORDS", "NOTES", "DRILL", "SELF", "SUMMARY"];
+// Старые состояния (HOOK→… и ещё более ранние) — безопасно переводим на WARMUP текущего урока.
+export const LEGACY_LESSON_STATES = new Set(["HOOK", "PATTERN", "DIALOGUE", "THEORY", "LISTENING", "PRACTICE", "HOMEWORK"]);
 
 export interface UserRow {
   tg_id: number;
@@ -23,24 +26,19 @@ export interface UserRow {
   hw_count: number;
   hw_date: string | null;
   created_at: string;
+  picks: string;
+  state_version: number;
+  streak: number;
+  last_active_date: string | null;
+  reminders: number;
+  tz_offset: number;
+  tones_weak: number;
+  layout_shown: number;
+  plan_date: string | null;
+  last_reminder_date: string | null;
 }
 
-// База [1,2,3,4] у всех, затем порядок родителей по цели (5–15).
-export const GOAL_ORDER: Record<string, number[]> = {
-  travel: [7, 8, 9, 10, 12, 13, 14, 15, 6, 5, 11],
-  work: [6, 7, 8, 9, 11, 5, 10, 12, 13, 14, 15],
-  study: [5, 6, 9, 11, 7, 8, 10, 12, 13, 14, 15],
-  self: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-};
-export const GOAL_LABEL: Record<string, string> = {
-  travel: "Туризм", work: "Работа", study: "Учёба", self: "Для себя",
-};
-
-export function lessonOrder(goal: string): string[] {
-  const rest = GOAL_ORDER[goal] ?? GOAL_ORDER.self;
-  const parents = [1, 2, 3, 4, ...rest];
-  return parents.flatMap((p) => MICRO.filter((m) => m.parent === p).map((m) => m.id));
-}
+export { lessonOrder, GOAL_ORDER, GOAL_LABEL };
 
 export function ensureUser(tgId: number): UserRow {
   const ex = getUser(tgId);
@@ -59,9 +57,17 @@ export function getUser(tgId: number): UserRow | undefined {
 export function setUser(tgId: number, patch: Partial<Omit<UserRow, "tg_id" | "created_at">>): void {
   type PKey = Exclude<keyof UserRow, "tg_id" | "created_at">;
   const keys = Object.keys(patch) as PKey[];
+  if (keys.length === 0) return;
   const sets = keys.map((k) => `${k} = ?`).join(", ");
   const vals = keys.map((k) => patch[k] ?? null);
   db.prepare(`UPDATE users SET ${sets} WHERE tg_id = ?`).run(...vals, tgId);
+}
+
+/** Переход состояния: обновляет поля и инкрементирует state_version (защита от устаревших кнопок). */
+export function transition(tgId: number, patch: Partial<Omit<UserRow, "tg_id" | "created_at" | "state_version">>): UserRow {
+  const u = getUser(tgId) ?? ensureUser(tgId);
+  setUser(tgId, { ...patch, state_version: (u.state_version ?? 0) + 1 });
+  return getUser(tgId)!;
 }
 
 // ---------- прогресс ----------
@@ -79,9 +85,8 @@ export function markCompleted(tgId: number, microId: string): void {
     .run(tgId, microId, nowIso());
 }
 
-/** Placement-зачёт: отметить базу L01a..L04b. */
-export function markParentsCompleted(tgId: number, ids: string[]): void {
-  for (const id of ids) markCompleted(tgId, id);
+export function uncompleteMicro(tgId: number, microId: string): void {
+  db.prepare("DELETE FROM progress WHERE tg_id = ? AND micro_id = ?").run(tgId, microId);
 }
 
 export function firstIncomplete(tgId: number, goal: string): string | undefined {
@@ -89,17 +94,28 @@ export function firstIncomplete(tgId: number, goal: string): string | undefined 
 }
 
 export function startLesson(tgId: number, microId: string): void {
-  setUser(tgId, { state: "HOOK", micro_id: microId, step: "h" });
+  transition(tgId, { state: "WARMUP", micro_id: microId, step: "wu", picks: "{}" });
 }
 
-// ---------- лимит ДЗ (DB-слой, основной) ----------
+// ---------- streak и активность ----------
+
+export function updateStreak(tgId: number): number {
+  const u = ensureUser(tgId);
+  const today = todayIso();
+  if (u.last_active_date === today) return u.streak ?? 0;
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const streak = u.last_active_date === yesterday ? (u.streak ?? 0) + 1 : 1; // мягкий сброс без стыда
+  setUser(tgId, { streak, last_active_date: today });
+  return streak;
+}
+
+// ---------- лимит ДЗ (legacy DB-слой) ----------
 
 export function hwCanCheck(u: UserRow): boolean {
   if (u.is_pro) return true;
   if (u.hw_date !== todayIso()) return true;
   return (u.hw_count ?? 0) < 3;
 }
-
 export function hwConsume(tgId: number): void {
   const u = getUser(tgId);
   if (!u) return;
@@ -120,14 +136,16 @@ export interface ProgressStats {
   parents_total: number;
   accuracy: number;
   topWeak: { ref_id: string; label: string }[];
+  streak: number;
 }
 
-export const ALL_WORDS_TOTAL = MICRO.reduce((s, m) => s + m.words.length, 0);
+export const ALL_WORDS_TOTAL = new Set(MICRO.flatMap((m) => m.words.map((w) => w[0]))).size;
 
 export function progressStats(tgId: number): ProgressStats {
+  const u = ensureUser(tgId);
   const done = completedMicros(tgId);
   const micros = MICRO.filter((m) => done.includes(m.id));
-  const words = micros.reduce((s, m) => s + m.words.length, 0);
+  const words = new Set(micros.flatMap((m) => m.words.map((w) => w[0]))).size;
   const parentsDone = new Set(micros.map((m) => m.parent));
   const parentsAll = new Set(MICRO.map((m) => m.parent));
   const total = db.prepare("SELECT COUNT(*) AS n, SUM(correct) AS c FROM answers_log WHERE tg_id = ?").get(tgId) as { n: number; c: number | null };
@@ -150,5 +168,14 @@ export function progressStats(tgId: number): ProgressStats {
     parents_total: parentsAll.size,
     accuracy: total.n ? Math.round((100 * (total.c ?? 0)) / total.n) : 0,
     topWeak: weakRows.map((r) => ({ ref_id: r.ref_id, label: label(r.ref_id) })),
+    streak: u.streak ?? 0,
   };
 }
+
+export function microOfRef(refId: string): string | undefined {
+  if (refId.startsWith("g")) return MICRO.find((m) => m.grammar.some((g) => g.id === refId))?.id;
+  const zh = refId.startsWith("w") ? refId.slice(1) : refId;
+  return MICRO.find((m) => m.words.some((w) => w[0] === zh))?.id;
+}
+
+export { allowedUpTo };

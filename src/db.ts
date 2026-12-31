@@ -1,8 +1,9 @@
-// src/db.ts — встроенный node:sqlite (DatabaseSync), data/bot.db, схема из SRS/ARCHITECTURE
+// src/db.ts — встроенный node:sqlite (DatabaseSync), data/bot.db, схема v4 + миграция.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { OLD_TO_NEW } from "./migrate.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATA_DIR || join(here, "..", "data");
@@ -64,7 +65,62 @@ CREATE TABLE IF NOT EXISTS audio_cache (
   file_id TEXT,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tg_id INTEGER,
+  name TEXT,
+  ts TEXT
+);
 `);
+
+const USER_COLS: [string, string][] = [
+  ["picks", "TEXT DEFAULT '{}'"],
+  ["state_version", "INTEGER DEFAULT 0"],
+  ["streak", "INTEGER DEFAULT 0"],
+  ["last_active_date", "TEXT"],
+  ["reminders", "INTEGER DEFAULT 1"],
+  ["tz_offset", "INTEGER DEFAULT 3"],
+  ["tones_weak", "INTEGER DEFAULT 0"],
+  ["layout_shown", "INTEGER DEFAULT 0"],
+  ["plan_date", "TEXT"],
+  ["last_reminder_date", "TEXT"],
+];
+const cols = (table: string): Set<string> =>
+  new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((r) => r.name));
+{
+  const have = cols("users");
+  for (const [name, def] of USER_COLS) if (!have.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def}`);
+  const srsCols = cols("srs_items");
+  if (!srsCols.has("source")) db.exec("ALTER TABLE srs_items ADD COLUMN source TEXT DEFAULT 'lesson'");
+}
+
+const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+if (version < 4) {
+  // Маппинг completed-прогресса старой разбивки (71 урок) на новую (49).
+  const rows = db.prepare("SELECT tg_id, micro_id, completed_at FROM progress").all() as
+    { tg_id: number; micro_id: string; completed_at: string }[];
+  const ins = db.prepare("INSERT OR IGNORE INTO progress (tg_id, micro_id, completed_at) VALUES (?, ?, ?)");
+  for (const r of rows) {
+    const mapped = OLD_TO_NEW[r.micro_id];
+    if (mapped) {
+      db.prepare("DELETE FROM progress WHERE tg_id = ? AND micro_id = ?").run(r.tg_id, r.micro_id);
+      for (const nid of mapped) ins.run(r.tg_id, nid, r.completed_at);
+    }
+  }
+  // micro_id пользователя — по маппингу (state обработает bot.ts как legacy).
+  const us = db.prepare("SELECT tg_id, micro_id FROM users WHERE micro_id IS NOT NULL").all() as { tg_id: number; micro_id: string }[];
+  for (const u of us) {
+    const mapped = OLD_TO_NEW[u.micro_id];
+    if (mapped && mapped[0]) db.prepare("UPDATE users SET micro_id = ? WHERE tg_id = ?").run(mapped[0], u.tg_id);
+  }
+  db.exec("PRAGMA user_version = 4");
+}
 
 export const nowIso = () => new Date().toISOString();
 export const todayIso = () => new Date().toISOString().slice(0, 10);
+
+export function logEvent(tgId: number, name: string): void {
+  try {
+    db.prepare("INSERT INTO events (tg_id, name, ts) VALUES (?, ?, ?)").run(tgId, name, nowIso());
+  } catch { /* события не должны ронять урок */ }
+}

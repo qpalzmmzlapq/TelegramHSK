@@ -9,15 +9,17 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/bot.js",
     "tts": "tsx scripts/tts.ts",
-    "validate": "tsx scripts/validate.ts"
+    "validate": "tsx scripts/validate.ts",
+    "smoke": "tsx scripts/_smoke.ts",
+    "metrics": "tsx scripts/metrics.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
-    "grammy": "^1.30.0"
+    "grammy": "^1.30.0",
+    "pinyin-pro": "^3.29.5"
   },
   "devDependencies": {
     "@types/node": "^22.5.0",
-    "pinyin-pro": "^3.29.5",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }
