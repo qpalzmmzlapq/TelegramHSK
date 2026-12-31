@@ -39,7 +39,7 @@ export interface SendAudioOpts { fallbackText?: string; caption?: string; voice?
  * 3) иначе текстовый fallback. Урок никогда не рвётся. Возвращает сообщение (для удаления при переходе).
  */
 export async function sendAudio(ctx: Context, text: string, opts: SendAudioOpts = {}): Promise<{ message_id: number; chat: { id: number } } | undefined> {
-  const key = opts.voice ? keyOfVoice(text, opts.voice) : keyOf(text);
+  const key = opts.voice === "B" ? keyOfVoice(text, "B") : keyOf(text);
   const { fallbackText, caption } = opts;
   try {
     const fid = cachedFileId(key);

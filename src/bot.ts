@@ -653,7 +653,7 @@ async function onNext(ctx: Context): Promise<void> {
   }
   if (st === "PRACTICE" && step === "pd") {
     setUser(u.tg_id, { state: "HOMEWORK", step: "hw:0" });
-    return renderHomework(ctx, u);
+    return renderHomework(ctx, getUser(u.tg_id)!);
   }
   if (st === "SRS_FREE") {
     setUser(u.tg_id, { state: "PROGRESS", step: null });
