@@ -2,7 +2,7 @@
 // Чистые функции: используются ботом и тестами, от сети/FSM не зависят.
 import { hash, rotate, pickN } from "./ui.js";
 import { MICRO, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo, type W } from "./data/bot/curriculum.js";
-import { CONTENT, PLACEMENT_WORDS, GRAMMAR_EX } from "./data/bot/lessons_content.js";
+import { PLACEMENT_WORDS, GRAMMAR_EX } from "./data/bot/lessons_content.js";
 
 export const N_OPTS = 6;
 
@@ -123,28 +123,17 @@ export function wordOptionsZh(refId: string): { opts: string[]; correct: number 
 }
 
 /** Listening: 4 варианта из контента + добор переводов из allowedUpTo(micro) до 6. */
-export function listeningOptions(microId: string, i: number): { opts: string[]; correct: number } {
-  const li = CONTENT[microId].listening[i];
-  const correctRu = li.options_ru[li.correct_index];
-  const distractors: string[] = [];
-  const seen = new Set<string>([correctRu.toLowerCase()]); // «Извини» и «извини» — один вариант
-  for (const o of li.options_ru) {
-    if (o === correctRu) continue;
-    const k = o.toLowerCase();
-    if (seen.has(k)) continue;
-    seen.add(k);
-    distractors.push(o);
-  }
-  const pool: string[] = [];
-  const poolSeen = new Set(seen);
-  for (const w of allowedUpTo(microId).words) {
-    const k = w.ru.toLowerCase();
-    if (poolSeen.has(k)) continue;
-    poolSeen.add(k);
-    pool.push(w.ru);
-  }
-  distractors.push(...pickN(pool, N_OPTS - 1 - distractors.length, microId + "li" + i + li.audio_zh));
-  return shuffleOpts(correctRu, distractors, microId + "li" + i);
+/** HOOK: угадай перевод заголовочной фразы урока (ровно 3 варианта). */
+export function hookOptions(microId: string): { opts: string[]; correct: number } {
+  const m = MICRO.find((x) => x.id === microId)!;
+  const correctRu = m.title_ru;
+  const pool = MICRO.filter((x) => x.id !== microId && x.title_ru !== correctRu).map((x) => x.title_ru);
+  const distractors = pickN(pool, 2, microId + "hook");
+  const seen = new Set<string>([correctRu]);
+  const opts = [correctRu];
+  for (const d of distractors) { if (seen.has(d)) continue; seen.add(d); opts.push(d); }
+  const order = hash(microId + "hook") % opts.length;
+  return { opts: rotate(opts, order), correct: (opts.length - order) % opts.length };
 }
 
 export function placementOptions(q: number): { opts: string[]; correct: number; word: W } {

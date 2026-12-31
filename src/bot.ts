@@ -1,23 +1,22 @@
-// src/bot.ts — Вика: Telegram-бот HSK 1 (3.0). grammY, FSM, SRS, домашка, аудио.
+// src/bot.ts — Вика: Telegram-бот HSK 1 (3.0). grammY, FSM, SRS, аудио.
 import "dotenv/config";
 import { Bot, Context, InlineKeyboard, Keyboard } from "grammy";
 import { db, nowIso } from "./db.js";
 import { dueItems, answer as srsAnswer, addError, kindOf } from "./srs.js";
-import { runHomework } from "./homework.js";
 import {
   esc, hash, rotate, pickN, lessonHeader,
   optionsIkb, nextIkb, goalIkb, levelIkb, toneIkb,
 } from "./ui.js";
 import { sendAudio } from "./audio.js";
 import {
-  wordFull, wordOptions, grammarOptions, wordOptionsZh, listeningOptions, placementOptions,
+  wordFull, wordOptions, grammarOptions, wordOptionsZh, hookOptions, placementOptions,
 } from "./options.js";
 import { BOT_PROFILE, BTN, vika } from "./data/bot/copy.js";
 import { microById, WORD_INDEX, GRAMMAR_INDEX } from "./data/bot/curriculum.js";
 import { CONTENT, GOALS, GRAMMAR_EX, PLACEMENT_WORDS, TONE_PY, TONE_ZH, type Goal } from "./data/bot/lessons_content.js";
 import {
   ensureUser, getUser, setUser, firstIncomplete, markCompleted, markParentsCompleted,
-  startLesson, hwCanCheck, hwConsume, progressStats, GOAL_LABEL, LESSON_STATES, type UserRow,
+  startLesson, progressStats, GOAL_LABEL, LESSON_STATES, LEGACY_LESSON_STATES, type UserRow,
 } from "./fsm.js";
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -29,9 +28,6 @@ if (!BOT_TOKEN) {
 const bot = new Bot(BOT_TOKEN);
 const uid = (ctx: Context) => ctx.from!.id;
 const mid = (ctx: Context) => ctx.message?.message_id ?? ctx.callbackQuery?.message?.message_id ?? 0;
-
-// Выборки токенов builder'а (в памяти; при рестарте /today перерисовывает шаг)
-const picks = new Map<string, number[]>();
 
 const menu = new Keyboard()
   .text(BTN.today)
@@ -47,14 +43,7 @@ const ikb = (...rows: [string, string][]) => {
 const replyHtml = (ctx: Context, text: string, markup?: Keyboard | InlineKeyboard): Promise<void> =>
   ctx.reply(text, { parse_mode: "HTML", reply_markup: markup as never }) as unknown as Promise<void>;
 
-/**
- * Перерисовать ТЕКУЩЕЕ сообщение (вопрос → фидбек → следующий вопрос — одна карточка,
- * без новых сообщений в чате; старые кнопки при этом исчезают).
- * Аудио текущей карточки при переходе удаляется (иначе телефон начинает воспроизводить
- * все ранее скачанные подряд). Ошибка «message is not modified» — тихо; прочие — fallback.
- */
-
-// Отправленные аудио-сообщения (в памяти; при рестарте не удаляем — безвредно)
+// Отправленные аудио-сообщения (в памяти)
 const audioMsgs = new Map<string, { chatId: number; msgId: number }[]>();
 const trackAudio = (tg: number, msg: { message_id: number; chat: { id: number } } | undefined): void => {
   if (!msg) return;
@@ -93,7 +82,6 @@ function zeroSeq(tg: number): number[] {
 async function showLevel(ctx: Context): Promise<void> {
   await replyHtml(ctx, V(ctx, "start"), levelIkb());
 }
-
 async function showGoal(ctx: Context): Promise<void> {
   await replyHtml(ctx, V(ctx, "goal"), goalIkb());
 }
@@ -107,7 +95,6 @@ async function placementQuestion(ctx: Context, q: number, edit = false): Promise
 }
 
 function placementDone(ctx: Context, u: UserRow, score: number): Promise<void> {
-  // 8 слов из L01–L04: 6+ — база есть, пропускаем первые 3 темы (L01–L03)
   if (score >= 6) markParentsCompleted(u.tg_id, ["L01a", "L01b", "L02a", "L02b", "L03a", "L03b"]);
   setUser(u.tg_id, { state: "ONBOARD_GOAL", step: null });
   return (async () => {
@@ -137,7 +124,6 @@ async function renderZero(ctx: Context, u: UserRow): Promise<void> {
   }
 }
 
-/** Вопрос «какой тон?» — одна карточка + аудио под ней. */
 async function renderToneQuestion(ctx: Context, u: UserRow, edit: boolean): Promise<void> {
   const st = u.step ?? "zq:0:0";
   const i = parseInt(st.split(":")[1], 10);
@@ -145,7 +131,7 @@ async function renderToneQuestion(ctx: Context, u: UserRow, edit: boolean): Prom
   const text = `${V(ctx, "tone_test")} (${i + 1}/${seq.length})`;
   if (edit) await editQ(ctx, text, toneIkb());
   else {
-    await dropAudios(ctx, u.tg_id); // 4 тона с прошлой карточки не должны остаться
+    await dropAudios(ctx, u.tg_id);
     await replyHtml(ctx, text, toneIkb());
   }
   trackAudio(u.tg_id, await sendAudio(ctx, TONE_ZH[seq[i]], { fallbackText: `🔊 Аудио не загрузилось: слог «ма» (${TONE_PY[seq[i]]})`, caption: "Слог «ма»" }));
@@ -179,7 +165,7 @@ async function onTone(ctx: Context, idxStr: string): Promise<void> {
   }
 }
 
-// ---------- SRS-вопросы (warmup / free) ----------
+// ---------- SRS ----------
 
 function parseStepRefs(step: string): { idx: number; score: number; refs: string[] } {
   const m = step.match(/^[a-z]+:(\d+):(\d+)\|(.*)$/);
@@ -206,55 +192,109 @@ async function showSrsQuestion(ctx: Context, scope: "WU" | "SF", step: string, e
   else await replyHtml(ctx, text, kb);
 }
 
-async function renderWarmup(ctx: Context, u: UserRow): Promise<void> {
-  const due = dueItems(db, u.tg_id, 3);
-  if (due.length === 0) {
-    setUser(u.tg_id, { step: "wd" });
-    await replyHtml(ctx, V(ctx, "warmup_none"), nextIkb(BTN.next));
-    return;
-  }
-  const refs = due.map((d) => d.ref_id);
-  setUser(u.tg_id, { step: `w:0:0|${refs.join(",")}` });
-  await replyHtml(ctx, V(ctx, "warmup"));
-  await showSrsQuestion(ctx, "WU", `w:0:0|${refs.join(",")}`);
+// ---------- урок: HOOK / WORDS / PATTERN / DIALOGUE / SELF / SUMMARY ----------
+
+/** HOOK: обещание + аудио заголовочной фразы + угадай перевод. */
+async function renderHook(ctx: Context, u: UserRow): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const { opts } = hookOptions(m.id);
+  const text = `${V(ctx, "hook", { title: `<b>${m.title_zh}</b>`, ru: m.title_ru })}`;
+  const kb = optionsIkb(opts, (o) => `a:H:${o}`);
+  await replyHtml(ctx, text, kb);
+  trackAudio(u.tg_id, await sendAudio(ctx, m.title_zh, { fallbackText: `🔊 Аудио не загрузилось: ${m.title_zh} (<code>${m.title_ru}</code>)`, caption: m.title_zh }));
 }
 
-// ---------- урок: DIALOGUE / THEORY / PRACTICE / HOMEWORK ----------
-
-// ---------- урок: DIALOGUE (диалог = слова урока: новые слова — жирным + список в карточке) ----------
-
-/** Слова урока в реплике — жирным (по длине, чтобы длинные не ломались короткими). */
-function boldWords(zh: string, words: [string, string, string][]): string {
-  let out = esc(zh);
-  for (const w of [...new Set(words.map((x) => x[0]))].sort((a, b) => b.length - a.length)) {
-    out = out.split(esc(w)).join(`<b>${esc(w)}</b>`);
+/** WORDS: список слов урока с аудио, затем мини-матчинг hanzi→перевод. */
+async function renderWords(ctx: Context, u: UserRow): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  if (u.step === "wm") return renderWordMatch(ctx, u, 0);
+  const list = m.words.map(([zh, py, ru]) => `<b>${zh}</b>  <code>${py}</code> — ${ru}`).join("\n");
+  await replyHtml(ctx, `${V(ctx, "words")}\n\n${list}`, nextIkb("Проверим →", "q:W:0"));
+  for (const [zh, py] of m.words) {
+    trackAudio(u.tg_id, await sendAudio(ctx, zh, { fallbackText: `🔊 ${zh} (<code>${py}</code>)`, caption: `<b>${zh}</b> <code>${py}</code>` }));
   }
-  return out;
 }
 
+async function renderWordMatch(ctx: Context, u: UserRow, i: number, edit = false): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const w = m.words[i];
+  if (!w) return toPattern(ctx, u, 0);
+  const { opts } = wordOptions("w" + w[0]);
+  const text = `${V(ctx, "wmatch", { zh: w[0] })} (${i + 1}/${m.words.length})`;
+  const kb = optionsIkb(opts, (o) => `a:W:${i}:${o}`);
+  if (edit) await editQ(ctx, text, kb);
+  else await replyHtml(ctx, text, kb);
+}
+
+async function toPattern(ctx: Context, u: UserRow, gidx: number): Promise<void> {
+  await dropAudios(ctx, u.tg_id);
+  setUser(u.tg_id, { state: "PATTERN", step: `p:${gidx}` });
+  return renderPattern(ctx, getUser(u.tg_id)!, gidx);
+}
+
+/** PATTERN: пример → формула → объяснение → продукция (сборка) → MCQ. */
+async function renderPattern(ctx: Context, u: UserRow, gidx: number): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const g = m.grammar[gidx];
+  if (!g) return toDialogue(ctx, u);
+  const ex = GRAMMAR_EX[g.id];
+  const text =
+    `📖 <b>${esc(g.ru)}</b> <i>(${gidx + 1}/${m.grammar.length})</i>\n\n` +
+    (ex ? `Пример: <code>${esc(ex.correct)}</code>\n\n` : "") +
+    `Формула: <code>${esc(g.formula)}</code>\n\n` +
+    esc(g.explain);
+  await replyHtml(ctx, text, nextIkb("Соберу сам →", `q:P:${gidx}`));
+}
+
+async function renderPatternBuild(ctx: Context, u: UserRow, gidx: number, edit = false): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const g = m.grammar[gidx];
+  const bi = CONTENT[m.id].builder.find((b) => b.g === g.id);
+  if (!bi) return renderPatternMcq(ctx, u, gidx, false);
+  picks.set(`${u.tg_id}|${m.id}|${gidx}`, []);
+  const text = `🧩 Собери: <b>${esc(bi.prompt_ru)}</b>\n\n${V(ctx, "builder")}`;
+  if (edit) await editQ(ctx, text, builderKb(gidx, bi, []));
+  else await replyHtml(ctx, text, builderKb(gidx, bi, []));
+}
+
+async function renderPatternMcq(ctx: Context, u: UserRow, gidx: number, edit: boolean): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const g = m.grammar[gidx];
+  const { opts } = grammarOptions(g.id);
+  const text = V(ctx, "gq");
+  const kb = optionsIkb(opts, (o) => `a:P:${gidx}:${o}`);
+  if (edit) await editQ(ctx, text, kb);
+  else await replyHtml(ctx, text, kb);
+}
+
+function builderKb(gidx: number, bi: { tokens: string[] }, used: number[]): InlineKeyboard {
+  const k = new InlineKeyboard();
+  bi.tokens.forEach((t, k2) => {
+    if (used.includes(k2)) return;
+    k.text(t, `bi:${gidx}:${k2}`);
+    if (k2 % 3 === 2 || k2 === bi.tokens.length - 1) k.row();
+  });
+  k.text("↩️ Заново", "br");
+  return k;
+}
+
+const picks = new Map<string, number[]>();
+
+/** DIALOGUE: ситуация по-русски + реплики + аудио (голоса А/Б). */
 async function renderDialogue(ctx: Context, u: UserRow): Promise<void> {
   const m = microById(u.micro_id!);
   if (!m) return;
   const c = CONTENT[u.micro_id!];
   const goal = (GOALS.includes(u.goal as Goal) ? u.goal : "self") as Goal;
   const lines = c.dialogue[goal];
-  // legacy-шаг d:q («кто говорит» больше нет) показываем как начало диалога
-  if (u.step === "d:done") {
-    // слова проверены, осталось только перейти в аудирование (не сломать карточку при /today)
-    return replyHtml(ctx, "✅ Слова урока проверены. Дальше — аудирование 👂", nextIkb("К аудированию →", "q:LS"));
-  }
-  if ((u.step ?? "d:0") !== "d:0" && u.step !== "d:q") {
-    return renderWordQuiz(ctx, u, parseInt((u.step ?? "tw:0").slice(3), 10));
-  }
   const body = lines.map((l) => `<b>${l.speaker}:</b> ${boldWords(l.zh, m.words)}\n<code>${l.py}</code>\n${l.ru}`).join("\n\n");
-  const words = m.words.length
-    ? `\n\n${V(ctx, "dialogue_words")}\n${m.words.map(([zh, py, ru]) => `<b>${zh}</b>  <code>${py}</code> — ${ru}`).join("\n")}`
-    : "";
-  await replyHtml(
-    ctx,
-    `${V(ctx, "dialogue")}\n\n${body}${words}`,
-    nextIkb(m.words.length ? "Проверить слова →" : "К аудированию →", m.words.length ? "q:TW:0" : "q:LS"),
-  );
+  await replyHtml(ctx, `${V(ctx, "dialogue")}\n\n<i>${esc(c.situation)}</i>\n\n${body}`, nextIkb("Поговорим обо мне →", "q:S"));
   for (const l of lines) {
     trackAudio(u.tg_id, await sendAudio(ctx, l.zh, {
       fallbackText: `🔊 Аудио не загрузилось: ${l.zh} (<code>${l.py}</code>)`,
@@ -264,150 +304,52 @@ async function renderDialogue(ctx: Context, u: UserRow): Promise<void> {
   }
 }
 
-/** Переход в аудирование (новая карточка). */
-async function toListening(ctx: Context, u: UserRow, i = 0): Promise<void> {
-  await dropAudios(ctx, u.tg_id);
-  setUser(u.tg_id, { state: "LISTENING", step: `ls:${i}` });
-  return renderListening(ctx, getUser(u.tg_id)!, i);
-}
-
-// ---------- урок: THEORY (тема+грамматика → правило: формула → объяснение → пример → проверка) ----------
-
-/** Карточка начала урока: тема урока + список грамматик, которые сейчас разберём. */
-async function renderLessonHead(ctx: Context, u: UserRow): Promise<void> {
-  const m = microById(u.micro_id!);
-  if (!m) return;
-  const list = m.grammar.map((g, i) => `${i + 1}. <b>${g.zh}</b> — ${g.ru}`).join("\n");
-  await replyHtml(ctx, `${lessonHeader(m)}\n\n${V(ctx, "theory")}\n\n${list}`, nextIkb("Начнём →", "q:TH"));
-}
-
-/** Теория завершена → диалог. */
-async function toDialogue(ctx: Context, u: UserRow): Promise<void> {
-  await dropAudios(ctx, u.tg_id);
-  setUser(u.tg_id, { state: "DIALOGUE", step: "d:0" });
-  await replyHtml(ctx, V(ctx, "theory_done"));
-  return renderDialogue(ctx, getUser(u.tg_id)!);
-}
-
-function wordQuizRefs(m: { id: string; words: [string, string, string][] }): string[] {
-  if (m.words.length === 0) return [];
-  const n = Math.min(4, m.words.length);
-  return pickN(m.words, n, m.id + "wz").map((w) => w[0]);
-}
-
-// ---------- урок: THEORY (тема+грамматика → правило: формула → объяснение → пример → проверка) ----------
-
-async function renderTheoryStep(ctx: Context, u: UserRow): Promise<void> {
-  const m = microById(u.micro_id!);
-  if (!m) return;
-  const step = u.step ?? "t0";
-  if (step === "t0" || step === "") return renderLessonHead(ctx, u);
-  if (step.startsWith("t:")) {
-    const gidx = parseInt(step.slice(2), 10);
-    if (gidx < m.grammar.length) return renderRule(ctx, u, gidx);
+function boldWords(zh: string, words: [string, string, string][]): string {
+  let out = esc(zh);
+  for (const w of [...new Set(words.map((x) => x[0]))].sort((a, b) => b.length - a.length)) {
+    out = out.split(esc(w)).join(`<b>${esc(w)}</b>`);
   }
-  // t:d / legacy (t:v, tw:*) — теория готова, идём к диалогу
-  return toDialogue(ctx, u);
+  return out;
 }
 
-async function renderRule(ctx: Context, u: UserRow, gidx: number, edit = false): Promise<void> {
-  const m = microById(u.micro_id!);
-  if (!m) return;
-  const g = m.grammar[gidx];
-  const ex = GRAMMAR_EX[g.id];
-  const parts: string[] = [
-    `📖 <b>${g.zh}</b> — ${g.ru} <i>(${gidx + 1}/${m.grammar.length})</i>\n\n` +
-    `${V(ctx, "rule", { formula: `<code>${esc(g.formula)}</code>` })}\n\n` +
-    g.explain +
-    (ex ? `\n\nПример: <code>${esc(ex.correct)}</code>\n\n${V(ctx, "gq")}` : "")
-  ];
-  const kb = ex ? optionsIkb(grammarOptions(g.id).opts, (o) => `a:TG:${gidx}:${o}`) : nextIkb(BTN.next);
-  if (edit) await editQ(ctx, parts.join("\n\n"), kb);
-  else await replyHtml(ctx, parts.join("\n\n"), kb);
-}
-
-async function renderWordQuiz(ctx: Context, u: UserRow, i: number, edit = false): Promise<void> {
-  const m = microById(u.micro_id!);
-  if (!m) return;
-  const refs = wordQuizRefs(m);
-  const ref = refs[i];
-  if (!ref) return;
-  const w = WORD_INDEX["w" + ref];
-  const { opts } = wordOptionsZh(ref);
-  const text = `${V(ctx, "wq", { ru: w[2] })} (${i + 1}/${refs.length})`;
-  const kb = optionsIkb(opts, (o) => `a:TW:${i}:${o}`);
-  if (edit) await editQ(ctx, text, kb);
-  else await replyHtml(ctx, text, kb);
-}
-
-/** Аудирование: карточка «что услышал?» — БЕЗ иероглифов (их и надо угадать) + аудио под ней. */
-async function renderListening(ctx: Context, u: UserRow, i: number, edit = false): Promise<void> {
-  const li = CONTENT[u.micro_id!].listening[i];
-  const { opts } = listeningOptions(u.micro_id!, i);
-  const text = `${V(ctx, "listening")} (${i + 1}/3)`;
-  const kb = optionsIkb(opts, (o) => `a:${u.micro_id}:L${i}:${o}`);
-  if (edit) await editQ(ctx, text, kb);
-  else await replyHtml(ctx, text, kb);
-  trackAudio(u.tg_id, await sendAudio(ctx, li.audio_zh, { fallbackText: `🔊 Аудио не загрузилось: <code>${li.py}</code>` }));
-}
-
-/** Builder: выбор токенов ПРЯМО В КАРТОЧКЕ — без отдельных сообщений «Выбрано N/M». */
-function builderKb(i: number, bi: { tokens: string[] }, used: number[]): InlineKeyboard {
-  const k = new InlineKeyboard();
-  bi.tokens.forEach((t, k2) => {
-    if (used.includes(k2)) return; // использованный токен убирается с клавиатуры
-    k.text(t, `bi:${i}:${k2}`);
-    if (k2 % 3 === 2 || k2 === bi.tokens.length - 1) k.row();
-  });
-  k.text("↩️ Заново", "br");
-  return k;
-}
-
-async function builderView(ctx: Context, u: UserRow, i: number, edit: boolean): Promise<void> {
-  const bi = CONTENT[u.micro_id!].builder[i - 3];
-  picks.set(`${u.tg_id}|${u.micro_id}|${i}`, []);
-  const text = `🧩 Собери: <b>${esc(bi.prompt_ru)}</b> <i>(${i - 2}/3)</i>\n\n${V(ctx, "builder")}`;
-  if (edit) await editQ(ctx, text, builderKb(i, bi, []));
-  else await replyHtml(ctx, text, builderKb(i, bi, []));
-}
-
-async function renderHomework(ctx: Context, u: UserRow): Promise<void> {
+/** SELF: вопрос про ученика + свободный ввод + кнопка-подсказка. */
+async function renderSelf(ctx: Context, u: UserRow): Promise<void> {
   const c = CONTENT[u.micro_id!];
-  const i = parseInt((u.step ?? "hw:0").split(":")[1], 10);
-  const task = c.homework[i];
-  await replyHtml(ctx,
-    `${V(ctx, "homework")} (${i + 1}/${c.homework.length})\n\nПереведи на китайский:\n<b>${esc(task.ru)}</b>\n\n<i>Иероглифами или пиньинем — как удобно.</i>`);
+  await replyHtml(ctx, `${V(ctx, "self")}\n\n${esc(c.self.q_ru)}\n<code>${esc(c.self.q_zh)}</code>\n\n<i>${V(ctx, "self_hint")}</i>`,
+    ikb(["Показать ответ", `q:SA:${0}`], ["Не знаю, дальше", "q:SD"]));
 }
 
-// ---------- SRS_FREE ----------
-
-async function handleErrors(ctx: Context): Promise<void> {
-  const u = ensureUser(uid(ctx));
-  const due = dueItems(db, u.tg_id, 0).slice(0, 10);
-  if (due.length === 0) {
-    await replyHtml(ctx, V(ctx, "errors_empty"), menu);
-    return;
-  }
-  const step = `sf:0:0|${due.map((d) => d.ref_id).join(",")}`;
-  setUser(u.tg_id, { state: "SRS_FREE", step });
-  await replyHtml(ctx, V(ctx, "srs_free"));
-  await showSrsQuestion(ctx, "SF", step);
+async function handleSelfSubmit(ctx: Context, u: UserRow, text: string): Promise<void> {
+  const c = CONTENT[u.micro_id!];
+  const m = microById(u.micro_id!);
+  const clean = (s: string) => s.replace(/[\s，。！？?!,.]+/g, "");
+  const ok = clean(text) === clean(c.self.a_zh) || c.self.a_zh.includes(clean(text));
+  if (!ok && m && m.words.length) addError(db, u.tg_id, "word", "w" + m.words[0][0]);
+  const fb = ok ? V(ctx, "praise", { full: `${c.self.a_zh} (${c.self.a_ru})` }) : `${V(ctx, "wrong", { full: `${c.self.a_zh} (${c.self.a_ru})` })}`;
+  setUser(u.tg_id, { state: "SUMMARY", step: "sum" });
+  await replyHtml(ctx, fb, nextIkb("Итоги урока →", "q:SUM"));
 }
 
-// ---------- завершение урока ----------
-
-async function endLesson(ctx: Context, u: UserRow): Promise<void> {
+async function renderSummary(ctx: Context, u: UserRow): Promise<void> {
+  const m = microById(u.micro_id!);
+  if (!m) return;
   markCompleted(u.tg_id, u.micro_id!);
-  const title = microById(u.micro_id!)?.title_ru ?? u.micro_id ?? "";
-  const words = microById(u.micro_id!)?.words.length ?? 0;
+  const title = m.title_ru ?? u.micro_id ?? "";
+  const words = m.words.length;
   const next = firstIncomplete(u.tg_id, u.goal ?? "self");
   setUser(u.tg_id, { state: "PROGRESS", micro_id: null, step: null });
+  await replyHtml(ctx, V(ctx, "summary", { title, words }));
   if (next) {
-    await replyHtml(ctx, V(ctx, "lesson_done", { micro: title, words }),
-      ikb([BTN.new_lesson, "n:next"], [BTN.errors, "e:go"]));
+    await replyHtml(ctx, V(ctx, "lesson_done", { micro: title, words }), ikb([BTN.new_lesson, "n:next"], [BTN.errors, "e:go"]));
   } else {
     await replyHtml(ctx, V(ctx, "all_done"), menu);
   }
+}
+
+async function toDialogue(ctx: Context, u: UserRow): Promise<void> {
+  await dropAudios(ctx, u.tg_id);
+  setUser(u.tg_id, { state: "DIALOGUE", step: "d" });
+  return renderDialogue(ctx, getUser(u.tg_id)!);
 }
 
 // ---------- /progress ----------
@@ -427,54 +369,7 @@ async function handleProgress(ctx: Context): Promise<void> {
   await replyHtml(ctx, body + weakList, ikb([BTN.errors, "e:go"], [BTN.new_lesson, "n:next"]));
 }
 
-// ---------- submit домашки ----------
-
-async function handleHomeworkSubmit(ctx: Context, u: UserRow, text: string): Promise<void> {
-  const i = parseInt((u.step ?? "hw:0").split(":")[1], 10);
-  const c = CONTENT[u.micro_id!];
-  const task = c.homework[i];
-
-  if (!hwCanCheck(u)) {
-    db.prepare("INSERT INTO homework_checks (tg_id, micro_id, payload_json, created_at) VALUES (?, ?, ?, ?)")
-      .run(u.tg_id, u.micro_id!, JSON.stringify({ task: task.ru, answer: text, note: "limit" }), nowIso());
-    await replyHtml(ctx, V(ctx, "hw_limit"));
-    await endLesson(ctx, u);
-    return;
-  }
-
-  const res = await runHomework(String(u.tg_id), !!u.is_pro, u.micro_id!, [task.ru], text, ({ words, grammar }) => {
-    for (const w of words) addError(db, u.tg_id, "word", w);
-    for (const g of grammar) addError(db, u.tg_id, "grammar", g);
-  });
-  db.prepare("INSERT INTO homework_checks (tg_id, micro_id, payload_json, created_at) VALUES (?, ?, ?, ?)")
-    .run(u.tg_id, u.micro_id!, JSON.stringify({ task: task.ru, answer: text, result: res.ok ? res.result : res.reason }), nowIso());
-
-  if (res.ok) {
-    hwConsume(u.tg_id);
-    const r = res.result;
-    let head: string;
-    if (r.severity === "minor") head = V(ctx, "minor_hanzi", { wrong: esc(text), right: esc(r.corrected_zh) });
-    else if (r.severity === "critical") head = V(ctx, "critical_order", { wrong: esc(text), right: esc(r.corrected_zh) });
-    else head = V(ctx, "praise", { full: `${r.corrected_zh} (${r.corrected_py})` });
-    await replyHtml(ctx, `${head}\n\n${esc(r.comment)}\n\n<i>Правильно:</i> ${esc(r.corrected_zh)} <code>${esc(r.corrected_py)}</code>`);
-  } else if (res.reason === "unparsed") {
-    await replyHtml(ctx, V(ctx, "unparsed"));
-    return;
-  } else {
-    await replyHtml(ctx, V(ctx, res.reason === "limit" ? "hw_limit" : "hw_graceful"));
-    await endLesson(ctx, u);
-    return;
-  }
-
-  if (i + 1 < c.homework.length) {
-    setUser(u.tg_id, { step: `hw:${i + 1}` });
-    await replyHtml(ctx, `Дальше (${i + 1}/${c.homework.length})?`, nextIkb(BTN.next));
-  } else {
-    await endLesson(ctx, u);
-  }
-}
-
-// ---------- renderStep (перерисовка /today) ----------
+// ---------- renderStep ----------
 
 async function renderStep(ctx: Context, u: UserRow): Promise<void> {
   const st = u.state;
@@ -487,28 +382,23 @@ async function renderStep(ctx: Context, u: UserRow): Promise<void> {
       return placementQuestion(ctx, q);
     }
     case "ZERO_MODULE": return renderZero(ctx, u);
-    case "WARMUP":
-      if (step === "w0") return renderWarmup(ctx, u);
-      if (step === "wd") return replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
-      return showSrsQuestion(ctx, "WU", step ?? "");
+    case "HOOK": return renderHook(ctx, u);
+    case "WORDS":
+      if (step === "wm") return renderWordMatch(ctx, u, 0);
+      return renderWords(ctx, u);
+    case "PATTERN": {
+      const gidx = parseInt((step ?? "p:0").split(":")[1] ?? "0", 10);
+      if ((step ?? "").startsWith("pb:")) return renderPatternBuild(ctx, u, gidx);
+      if ((step ?? "").startsWith("pm:")) return renderPatternMcq(ctx, u, gidx, false);
+      return renderPattern(ctx, u, gidx);
+    }
     case "DIALOGUE": return renderDialogue(ctx, u);
-    case "THEORY": return renderTheoryStep(ctx, u);
-    case "LISTENING": {
-      const i = parseInt((step ?? "ls:0").split(":")[1], 10);
-      return renderListening(ctx, u, i);
-    }
-    case "PRACTICE": {
-      if (step === "pd") return replyHtml(ctx, "Дальше?", nextIkb(BTN.next));
-      const i = parseInt((step ?? "pr:3").split(":")[1], 10);
-      if (i <= 2) return toListening(ctx, u, i); // legacy: раньше слушание было внутри практики
-      return builderView(ctx, u, i, false);
-    }
-    case "HOMEWORK": return renderHomework(ctx, u);
+    case "SELF": return renderSelf(ctx, u);
+    case "SUMMARY": return renderSummary(ctx, u);
     case "SRS_FREE":
       if (step === "sd") { await replyHtml(ctx, V(ctx, "menu"), menu); return; }
       return showSrsQuestion(ctx, "SF", step ?? "");
     default: {
-      // PROGRESS / null
       if (!u.level_start) return showLevel(ctx);
       const next = firstIncomplete(u.tg_id, u.goal ?? "self");
       if (next) {
@@ -525,6 +415,11 @@ async function handleToday(ctx: Context): Promise<void> {
   const u = ensureUser(uid(ctx));
   if (!u.level_start) { setUser(u.tg_id, { state: "ONBOARD_LEVEL" }); return showLevel(ctx); }
   if (!u.goal) { setUser(u.tg_id, { state: "ONBOARD_GOAL" }); return showGoal(ctx); }
+  // безопасный сброс сессий из старой схемы (WARMUP/THEORY/…)
+  if (u.state && LEGACY_LESSON_STATES.has(u.state)) {
+    const next = firstIncomplete(u.tg_id, u.goal);
+    if (next) { startLesson(u.tg_id, next); return renderStep(ctx, getUser(u.tg_id)!); }
+  }
   await replyHtml(ctx, V(ctx, "today"));
   await renderStep(ctx, getUser(u.tg_id)!);
 }
@@ -551,46 +446,40 @@ bot.command("help", async (ctx) => {
   await replyHtml(ctx, V(ctx, "help"), menu);
 });
 
+async function handleErrors(ctx: Context): Promise<void> {
+  const u = ensureUser(uid(ctx));
+  const due = dueItems(db, u.tg_id, 0).slice(0, 10);
+  if (due.length === 0) { await replyHtml(ctx, V(ctx, "errors_empty"), menu); return; }
+  const step = `sf:0:0|${due.map((d) => d.ref_id).join(",")}`;
+  setUser(u.tg_id, { state: "SRS_FREE", step });
+  await replyHtml(ctx, V(ctx, "srs_free"));
+  await showSrsQuestion(ctx, "SF", step);
+}
+
 bot.on("callback_query:data", async (ctx) => {
   const data = ctx.callbackQuery.data ?? "";
   const [head, ...rest] = data.split(":");
   try {
-    if (head === "n") {
-      await onNext(ctx);
-    } else if (head === "e") {
-      await handleErrors(ctx);
-    } else if (head === "g") {
-      await onGoal(ctx, rest[0]);
-    } else if (head === "l") {
-      await onLevel(ctx, rest[0]);
-    } else if (head === "t") {
-      await onTone(ctx, rest[0]);
-    } else if (head === "z") {
-      // z:done — финиш ZERO_MODULE; z:zp — про раскладку; z:i:score — старт/ретрай тона-тренажёра
+    if (head === "n") await onNext(ctx);
+    else if (head === "e") await handleErrors(ctx);
+    else if (head === "g") await onGoal(ctx, rest[0]);
+    else if (head === "l") await onLevel(ctx, rest[0]);
+    else if (head === "t") await onTone(ctx, rest[0]);
+    else if (head === "z") {
       const u = ensureUser(uid(ctx));
-      if (rest[0] === "done") {
-        setUser(u.tg_id, { state: "ONBOARD_GOAL", step: null });
-        await showGoal(ctx);
-      } else if (rest[0] === "zp") {
-        setUser(u.tg_id, { state: "ZERO_MODULE", step: "zp" });
-        await renderZero(ctx, getUser(u.tg_id)!);
-      } else {
-        setUser(u.tg_id, { state: "ZERO_MODULE", step: `zq:${rest[0] ?? 0}:${rest[1] ?? 0}` });
-        await renderZero(ctx, getUser(u.tg_id)!);
-      }
-    } else if (head === "a") {
-      await onAnswer(ctx, rest);
-    } else if (head === "q") {
-      await onQuizNext(ctx, rest[0] ?? "", rest[1] ?? "");
-    } else if (head === "bi") {
-      await onBuilderToken(ctx, rest[0], rest[1]);
-    } else if (head === "br") {
-      // builder: сбросить выбор
+      if (rest[0] === "done") { setUser(u.tg_id, { state: "ONBOARD_GOAL", step: null }); await showGoal(ctx); }
+      else if (rest[0] === "zp") { setUser(u.tg_id, { state: "ZERO_MODULE", step: "zp" }); await renderZero(ctx, getUser(u.tg_id)!); }
+      else { setUser(u.tg_id, { state: "ZERO_MODULE", step: `zq:${rest[0] ?? 0}:${rest[1] ?? 0}` }); await renderZero(ctx, getUser(u.tg_id)!); }
+    }
+    else if (head === "a") await onAnswer(ctx, rest);
+    else if (head === "q") await onQuizNext(ctx, rest[0] ?? "", rest[1] ?? "");
+    else if (head === "bi") await onBuilderToken(ctx, rest[0], rest[1]);
+    else if (head === "br") {
       const u = ensureUser(uid(ctx));
-      const i = parseInt((u.step ?? "pr:3").split(":")[1], 10);
-      if (u.state === "PRACTICE" && i >= 3 && i <= 5) {
-        picks.delete(`${u.tg_id}|${u.micro_id}|${i}`);
-        await builderView(ctx, u, i, true);
+      const gidx = parseInt((u.step ?? "p:0").split(":")[1] ?? "0", 10);
+      if (u.state === "PATTERN" && (u.step ?? "").startsWith("pb:")) {
+        picks.delete(`${u.tg_id}|${u.micro_id}|${gidx}`);
+        await renderPatternBuild(ctx, u, gidx, true);
       }
     }
   } catch (e) {
@@ -604,62 +493,6 @@ async function onNext(ctx: Context): Promise<void> {
   const u = ensureUser(uid(ctx));
   const st = u.state;
   const step = u.step;
-  if (st === "WARMUP" && (step === "wd" || step === "w0")) {
-    // разминка завершена — в теорию (тема урока + грамматика → объяснения)
-    setUser(u.tg_id, { state: "THEORY", step: "t0" });
-    return renderLessonHead(ctx, getUser(u.tg_id)!);
-  }
-  if (st === "THEORY") {
-    if (step === "t0" || !step) {
-      setUser(u.tg_id, { step: "t:0" });
-      return renderRule(ctx, getUser(u.tg_id)!, 0);
-    }
-    if (step === "t:d" || step === "t:v" || step.startsWith("tw:")) {
-      // теория завершена (или legacy-шаг) — к диалогу
-      return toDialogue(ctx, u);
-    }
-    if (/^t:\d+$/.test(step)) {
-      const gidx = parseInt(step.slice(2), 10);
-      const m = microById(u.micro_id!);
-      if (!m) return;
-      const g = m.grammar[gidx];
-      if (g && GRAMMAR_EX[g.id]) return; // вопрос на экране — «дальше» ведёт через q:TG
-      // правило без проверки — дальше по списку
-      if (gidx + 1 < m.grammar.length) {
-        setUser(u.tg_id, { step: `t:${gidx + 1}` });
-        return renderRule(ctx, getUser(u.tg_id)!, gidx + 1);
-      }
-      setUser(u.tg_id, { step: "t:d" });
-      return toDialogue(ctx, getUser(u.tg_id)!);
-    }
-    // неизвестный шаг — к диалогу
-    return toDialogue(ctx, u);
-  }
-  if (st === "DIALOGUE") {
-    // legacy/страховка: «дальше» из диалога — проверить слова (если есть) или аудирование
-    const m = microById(u.micro_id!);
-    if (m && m.words.length > 0 && (step ?? "d:0") === "d:0") {
-      setUser(u.tg_id, { step: "tw:0" });
-      return renderWordQuiz(ctx, getUser(u.tg_id)!, 0);
-    }
-    return toListening(ctx, u);
-  }
-  if (st === "LISTENING") {
-    const i = parseInt((step ?? "ls:0").split(":")[1], 10);
-    if (i < 2) return toListening(ctx, u, i + 1);
-    setUser(u.tg_id, { state: "PRACTICE", step: "pr:3" });
-    await replyHtml(ctx, V(ctx, "listening_done"));
-    return builderView(ctx, getUser(u.tg_id)!, 3, false);
-  }
-  if (st === "PRACTICE" && step === "pd") {
-    setUser(u.tg_id, { state: "HOMEWORK", step: "hw:0" });
-    return renderHomework(ctx, getUser(u.tg_id)!);
-  }
-  if (st === "SRS_FREE") {
-    setUser(u.tg_id, { state: "PROGRESS", step: null });
-    await replyHtml(ctx, V(ctx, "menu"), menu);
-    return;
-  }
   if (st === "PROGRESS" || !st) {
     const next = firstIncomplete(u.tg_id, u.goal ?? "self");
     if (next) {
@@ -668,6 +501,11 @@ async function onNext(ctx: Context): Promise<void> {
       return renderStep(ctx, getUser(u.tg_id)!);
     }
     return replyHtml(ctx, V(ctx, "all_done"), menu);
+  }
+  if (st === "SRS_FREE") {
+    setUser(u.tg_id, { state: "PROGRESS", step: null });
+    await replyHtml(ctx, V(ctx, "menu"), menu);
+    return;
   }
 }
 
@@ -692,11 +530,7 @@ async function onGoal(ctx: Context, goal: string): Promise<void> {
   await replyHtml(ctx, V(ctx, "goal_change", { goal: GOAL_LABEL[goal] ?? goal }));
   if (u.state === "ONBOARD_GOAL" || !u.state) {
     const next = firstIncomplete(u.tg_id, goal);
-    if (next) {
-      await replyHtml(ctx, V(ctx, "first_lesson"));
-      startLesson(u.tg_id, next);
-      return renderStep(ctx, getUser(u.tg_id)!);
-    }
+    if (next) { await replyHtml(ctx, V(ctx, "first_lesson")); startLesson(u.tg_id, next); return renderStep(ctx, getUser(u.tg_id)!); }
     return replyHtml(ctx, V(ctx, "all_done"), menu);
   }
   if (prevLesson) return renderStep(ctx, getUser(u.tg_id)!);
@@ -711,7 +545,7 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
 
   if (scope === "PL") {
     const q = parseInt(item, 10);
-    if (u.state !== "PLACEMENT" || q !== parseInt((u.step ?? "p:0:0").split(":")[1], 10)) return; // stale-клик
+    if (u.state !== "PLACEMENT" || q !== parseInt((u.step ?? "p:0:0").split(":")[1], 10)) return;
     const { correct, word } = placementOptions(q);
     const ok = opt === correct;
     const score = parseInt((u.step ?? "p:0:0").split(":")[2], 10) + (ok ? 1 : 0);
@@ -726,165 +560,132 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
     return;
   }
 
-  // --- проверки внутри урока (фидбек — в той же карточке, что и вопрос) ---
+  if (scope === "H") {
+    if (u.state !== "HOOK") return;
+    const { correct } = hookOptions(u.micro_id!);
+    const m = microById(u.micro_id!);
+    if (!m) return;
+    const ok = opt === correct;
+    await editQ(ctx, V(ctx, ok ? "praise" : "wrong", { full: `${m.title_zh} — ${m.title_ru}` }));
+    await dropAudios(ctx, tg);
+    setUser(tg, { state: "WORDS", step: "w" });
+    return renderWords(ctx, getUser(tg)!);
+  }
 
-  if (scope === "TG") {
-    // проверка правила в теории
+  if (scope === "W") {
+    const i = parseInt(item, 10);
+    const m = microById(u.micro_id!);
+    if (!m || u.state !== "WORDS" || u.step !== "wm") return;
+    const w = m.words[i];
+    if (!w) return toPattern(ctx, u, 0);
+    const { correct } = wordOptions("w" + w[0]);
+    const ok = opt === correct;
+    if (!ok) srsAnswer(db, tg, "word", "w" + w[0], false, u.micro_id!);
+    const full = wordFull(w);
+    if (i + 1 < m.words.length) {
+      await editQ(ctx, V(ctx, ok ? "praise" : "wrong", { full }), nextIkb(BTN.next, `q:W:${i + 1}`));
+    } else {
+      await editQ(ctx, V(ctx, ok ? "praise" : "wrong", { full }), nextIkb("К правилам →", "q:P:0"));
+    }
+    return;
+  }
+
+  if (scope === "P") {
     const gidx = parseInt(item, 10);
     const m = microById(u.micro_id!);
-    const g = m?.grammar[gidx];
-    if (!m || !g || u.state !== "THEORY" || (u.step ?? "") !== `t:${gidx}`) return; // stale-клик
-    const ex = GRAMMAR_EX[g.id];
+    if (!m || u.state !== "PATTERN" || (u.step ?? "") !== `pm:${gidx}`) return;
+    const g = m.grammar[gidx];
     const { correct } = grammarOptions(g.id);
     const ok = opt === correct;
     if (!ok) srsAnswer(db, tg, "grammar", g.id, false, u.micro_id!);
-    const full = ex?.correct ?? g.formula;
+    const full = GRAMMAR_EX[g.id]?.correct ?? g.formula;
     const fb = V(ctx, ok ? "praise" : "wrong", { full });
     if (gidx + 1 < m.grammar.length) {
-      setUser(tg, { step: `t:${gidx + 1}` });
-      await editQ(ctx, fb, nextIkb(BTN.next, `q:TG:${gidx + 1}`));
+      setUser(tg, { step: `p:${gidx + 1}` });
+      await editQ(ctx, fb, nextIkb(BTN.next, `q:P:${gidx + 1}`));
     } else {
-      // теория завершена — к диалогу
-      setUser(tg, { step: "t:d" });
       await editQ(ctx, fb, nextIkb("К диалогу →", "q:D"));
     }
     return;
   }
 
-  if (scope === "TW") {
-    // проверка слов урока (теперь после диалога)
-    const i = parseInt(item, 10);
-    const m = microById(u.micro_id!);
-    if (!m) return;
-    const refs = wordQuizRefs(m);
-    const ref = refs[i];
-    if (!ref || u.state !== "DIALOGUE" || (u.step ?? "") !== `tw:${i}`) return; // stale-клик
-    const w = WORD_INDEX["w" + ref];
-    const { correct } = wordOptionsZh(ref);
-    const ok = opt === correct;
-    if (!ok) srsAnswer(db, tg, "word", "w" + ref, false, u.micro_id!);
-    const fb = V(ctx, ok ? "praise" : "wrong", { full: wordFull(w) });
-    if (i + 1 < refs.length) {
-      setUser(tg, { step: `tw:${i + 1}` });
-      await editQ(ctx, fb, nextIkb(BTN.next, `q:TW:${i + 1}`));
-    } else {
-      // слова проверены — к аудированию
-      setUser(tg, { step: "d:done" });
-      await editQ(ctx, fb, nextIkb("К аудированию →", "q:LS"));
-    }
-    return;
-  }
-
-  if (scope !== "WU" && scope !== "SF") {
-    // listening: a:<micro>:L<i>:<opt> — отдельная часть урока (state LISTENING)
-    const i = parseInt((item ?? "").slice(1), 10);
-    const li = CONTENT[scope]?.listening[i];
-    if (!li || u.state !== "LISTENING" || (u.step ?? "") !== `ls:${i}`) return; // stale-клик
-    const { correct } = listeningOptions(scope, i);
-    const ok = opt === correct;
-    if (!ok) srsAnswer(db, tg, "word", "w" + li.audio_zh, false, scope);
-    const full = `${li.py} (${li.audio_zh}) — ${li.options_ru[li.correct_index]}`;
-    const fb = V(ctx, ok ? "praise" : "wrong", { full });
-    if (i + 1 <= 2) {
-      setUser(tg, { step: `ls:${i + 1}` });
-      await editQ(ctx, fb, nextIkb(BTN.next, `q:L:${i + 1}`));
-    } else {
-      // аудирование завершено — к сборке
-      setUser(tg, { state: "PRACTICE", step: "pr:3" });
-      await editQ(ctx, fb, nextIkb("К сбору →", "q:B:3"));
-    }
-    return;
-  }
-
-  // --- SRS: WARMUP (w) и SRS_FREE (sf) ---
-  const prefix = scope === "WU" ? "w" : "sf";
-  const stOk = scope === "WU" ? u.state === "WARMUP" : u.state === "SRS_FREE";
-  if (!stOk || !(u.step ?? "").startsWith(`${prefix}:`)) return; // stale-клик
+  // SRS free
+  const prefix = "sf";
+  if (!u.state || u.state !== "SRS_FREE" || !(u.step ?? "").startsWith(`${prefix}:`)) return;
   const { idx, score, refs } = parseStepRefs(u.step ?? "");
   const ref = refs[idx];
-  if (!ref || idx !== parseInt(item, 10)) return; // stale-клик
+  if (!ref || idx !== parseInt(item, 10)) return;
   const kind = kindOf(ref);
   const { correct } = kind === "word" ? wordOptions(ref) : grammarOptions(ref);
   const ok = opt === correct;
-  const micro = scope === "WU" ? (u.micro_id ?? "WU") : "SF";
-  srsAnswer(db, tg, kind, ref, ok, micro);
+  srsAnswer(db, tg, kind, ref, ok, "SF");
   const full = kind === "word" ? wordFull(WORD_INDEX[ref]) : (GRAMMAR_EX[ref]?.correct ?? ref);
   const fb = V(ctx, ok ? "praise" : "wrong", { full });
   const total = refs.length;
   const nscore = score + (ok ? 1 : 0);
   if (idx + 1 < total) {
-    const ns = `${prefix}:${idx + 1}:${nscore}|${refs.join(",")}`;
-    setUser(tg, { step: ns });
-    await editQ(ctx, fb, nextIkb(BTN.next, `q:${scope}:${idx + 1}`));
-    return;
-  }
-  const done = V(ctx, "srs_done", { correct: nscore, total });
-  if (scope === "WU") {
-    setUser(tg, { step: "wd" });
-    await editQ(ctx, `${fb}\n\n${done}`, nextIkb(BTN.next));
+    setUser(tg, { step: `sf:${idx + 1}:${nscore}|${refs.join(",")}` });
+    await editQ(ctx, fb, nextIkb(BTN.next, `q:SF:${idx + 1}`));
   } else {
     setUser(tg, { state: "PROGRESS", step: null });
-    await editQ(ctx, `${fb}\n\n${done}`, nextIkb(BTN.new_lesson, "n:next"));
+    await editQ(ctx, `${fb}\n\n${V(ctx, "srs_done", { correct: nscore, total })}`, nextIkb(BTN.new_lesson, "n:next"));
   }
 }
 
-/** «Дальше» внутри шага: перерисовать текущую карточку следующим вопросом. */
 async function onQuizNext(ctx: Context, scope: string, arg: string): Promise<void> {
   const u = ensureUser(uid(ctx));
   const n = parseInt(arg, 10);
   const st = u.step ?? "";
-  if (scope === "WU" && u.state === "WARMUP" && st.startsWith("w:") && parseStepRefs(st).idx === n) return showSrsQuestion(ctx, "WU", st, true);
   if (scope === "SF" && u.state === "SRS_FREE" && st.startsWith("sf:") && parseStepRefs(st).idx === n) return showSrsQuestion(ctx, "SF", st, true);
   if (scope === "PL" && u.state === "PLACEMENT" && st.startsWith("p:") && parseInt(st.split(":")[1], 10) === n) return placementQuestion(ctx, n, true);
   if (scope === "ZT" && u.state === "ZERO_MODULE" && st.startsWith("zq:") && parseInt(st.split(":")[1], 10) === n) return renderToneQuestion(ctx, u, true);
-  // теория: t0 → первое правило; t:n → следующее правило
-  if (scope === "TH" && u.state === "THEORY" && (st === "t0" || st === "")) {
-    setUser(u.tg_id, { step: "t:0" });
-    return renderRule(ctx, getUser(u.tg_id)!, 0);
+  // WORDS: список → первый матчинг; матчинг → следующий
+  if (scope === "W" && u.state === "WORDS") {
+    if (st === "w") { setUser(u.tg_id, { step: "wm" }); return renderWordMatch(ctx, getUser(u.tg_id)!, 0); }
+    if (st === "wm") return renderWordMatch(ctx, u, n, true);
   }
-  if (scope === "TG" && u.state === "THEORY" && st === `t:${n}`) return renderRule(ctx, u, n, true);
-  if (scope === "D" && u.state === "THEORY") return toDialogue(ctx, u);
-  // диалог: карточка диалога → проверка слов
-  if (scope === "TW" && u.state === "DIALOGUE") {
-    if (st === "d:0") {
-      await dropAudios(ctx, u.tg_id); // аудио реплик не должно остаться
-      setUser(u.tg_id, { step: `tw:${n}` });
-      return renderWordQuiz(ctx, getUser(u.tg_id)!, n);
-    }
-    if (st === `tw:${n}`) return renderWordQuiz(ctx, u, n, true);
+  // PATTERN: ввод → сборка; дальше по правилам
+  if (scope === "P" && u.state === "PATTERN") {
+    if (st === `p:${n}`) { setUser(u.tg_id, { step: `pb:${n}` }); return renderPatternBuild(ctx, getUser(u.tg_id)!, n); }
+    if (st === `pm:${n}`) return renderPatternMcq(ctx, u, n, true);
+    if (st === `p:${n}` || st === `pb:${n}`) return renderPattern(ctx, u, n);
   }
-  // в аудирование (из диалога: после слов или сразу, если слов нет)
-  if (scope === "LS" && u.state === "DIALOGUE") {
-    await dropAudios(ctx, u.tg_id);
-    setUser(u.tg_id, { state: "LISTENING", step: "ls:0" });
-    return renderListening(ctx, getUser(u.tg_id)!, 0);
+  if (scope === "D" && u.state === "PATTERN") return toDialogue(ctx, u);
+  if (scope === "S" && u.state === "DIALOGUE") { setUser(u.tg_id, { state: "SELF", step: "s" }); return renderSelf(ctx, getUser(u.tg_id)!); }
+  if (scope === "SA" && u.state === "SELF") {
+    const c = CONTENT[u.micro_id!];
+    await editQ(ctx, `Вот как сказать:\n\n<b>${esc(c.self.a_zh)}</b>  <code>${esc(c.self.a_ru)}</code>`, nextIkb("Итоги →", "q:SUM"));
+    return;
   }
-  if (scope === "LS" && u.state === "LISTENING") return toListening(ctx, u, n);
-  if (scope === "L" && u.state === "LISTENING" && st === `ls:${n}`) return renderListening(ctx, u, n, true);
-  if (scope === "B" && u.state === "PRACTICE" && st === `pr:${n}`) return builderView(ctx, u, n, true);
+  if (scope === "SD" && u.state === "SELF") {
+    setUser(u.tg_id, { state: "SUMMARY", step: "sum" });
+    return renderSummary(ctx, getUser(u.tg_id)!);
+  }
+  if (scope === "SUM" && u.state === "SELF") {
+    setUser(u.tg_id, { state: "SUMMARY", step: "sum" });
+    return renderSummary(ctx, getUser(u.tg_id)!);
+  }
+  if (scope === "SUM" && u.state === "SUMMARY") return renderSummary(ctx, u);
 }
 
 async function onBuilderToken(ctx: Context, iStr: string, kStr: string): Promise<void> {
   const u = ensureUser(uid(ctx));
-  const i = parseInt(iStr, 10);
+  const gidx = parseInt(iStr, 10);
   const k = parseInt(kStr, 10);
-  // клик должен быть по актуальной карточке builder'а — иначе тихо игнорируем
-  if (u.state !== "PRACTICE" || (u.step ?? "") !== `pr:${i}` || i < 3 || i > 5) return;
-  const bi = CONTENT[u.micro_id!].builder[i - 3];
-  const key = `${u.tg_id}|${u.micro_id}|${i}`;
+  if (u.state !== "PATTERN" || (u.step ?? "") !== `pb:${gidx}`) return;
+  const m = microById(u.micro_id!);
+  if (!m) return;
+  const g = m.grammar[gidx];
+  const bi = CONTENT[u.micro_id!].builder.find((b) => b.g === g.id);
+  if (!bi) return;
+  const key = `${u.tg_id}|${u.micro_id}|${gidx}`;
   const arr = picks.get(key) ?? [];
   if (Number.isNaN(k) || k < 0 || k >= bi.tokens.length || arr.includes(k) || arr.length >= bi.answer.length) return;
   arr.push(k);
   picks.set(key, arr);
   const sel = arr.map((x) => bi.tokens[x]);
   if (sel.length < bi.answer.length) {
-    // выбор показываем ПРЯМО В КАРТОЧКЕ — отдельных сообщений нет
-    await editQ(
-      ctx,
-      `🧩 Собери: <b>${esc(bi.prompt_ru)}</b> <i>(${i - 2}/3)</i>\n\n` +
-      `Твой вариант: ${sel.join(" ")} <i>(${sel.length}/${bi.answer.length})</i>`,
-      builderKb(i, bi, arr)
-    );
+    await editQ(ctx, `🧩 Собери: <b>${esc(bi.prompt_ru)}</b>\n\nТвой вариант: ${sel.join(" ")} <i>(${sel.length}/${bi.answer.length})</i>`, builderKb(gidx, bi, arr));
     return;
   }
   picks.delete(key);
@@ -892,13 +693,8 @@ async function onBuilderToken(ctx: Context, iStr: string, kStr: string): Promise
   const full = bi.answer.join(" ");
   if (!ok) srsAnswer(db, u.tg_id, "grammar", bi.g, false, u.micro_id!);
   const fb = V(ctx, ok ? "praise" : "wrong", { full });
-  if (i + 1 <= 5) {
-    setUser(u.tg_id, { step: `pr:${i + 1}` });
-    await editQ(ctx, fb, nextIkb(BTN.next, `q:B:${i + 1}`));
-  } else {
-    setUser(u.tg_id, { step: "pd" });
-    await editQ(ctx, `${fb}\n\n${V(ctx, "practice_done")}`, nextIkb(BTN.next));
-  }
+  setUser(u.tg_id, { step: `pm:${gidx}` });
+  await editQ(ctx, `${fb}\n\n${V(ctx, "gq")}`, optionsIkb(grammarOptions(g.id).opts, (o) => `a:P:${gidx}:${o}`));
 }
 
 bot.on("message:text", async (ctx) => {
@@ -908,8 +704,7 @@ bot.on("message:text", async (ctx) => {
     if (text === BTN.today) return await handleToday(ctx);
     if (text === BTN.progress) return await handleProgress(ctx);
     if (text === BTN.errors) return await handleErrors(ctx);
-    if (u.state === "HOMEWORK") return await handleHomeworkSubmit(ctx, u, text);
-    // свободный текст вне домашки — подсказка
+    if (u.state === "SELF") return await handleSelfSubmit(ctx, u, text);
     await replyHtml(ctx, V(ctx, "hint"), menu);
   } catch (e) {
     console.error("text error:", e);

@@ -4,10 +4,13 @@ import { MICRO, WORD_INDEX, GRAMMAR_INDEX } from "./data/bot/curriculum.js";
 
 export type State =
   | "ONBOARD_LEVEL" | "ONBOARD_GOAL" | "PLACEMENT" | "ZERO_MODULE"
-  | "WARMUP" | "THEORY" | "DIALOGUE" | "LISTENING" | "PRACTICE" | "HOMEWORK"
+  | "HOOK" | "WORDS" | "PATTERN" | "DIALOGUE" | "SELF" | "SUMMARY"
   | "SRS_FREE" | "PROGRESS";
 
-export const LESSON_STATES: State[] = ["WARMUP", "THEORY", "DIALOGUE", "LISTENING", "PRACTICE", "HOMEWORK"];
+export const LESSON_STATES: State[] = ["HOOK", "WORDS", "PATTERN", "DIALOGUE", "SELF", "SUMMARY"];
+
+// Старые состояния (до перехода на HOOK→…→SUMMARY) — при /today безопасно сбрасываем на начало урока.
+export const LEGACY_LESSON_STATES = new Set(["WARMUP", "THEORY", "LISTENING", "PRACTICE", "HOMEWORK"]);
 
 export interface UserRow {
   tg_id: number;
@@ -86,7 +89,7 @@ export function firstIncomplete(tgId: number, goal: string): string | undefined 
 }
 
 export function startLesson(tgId: number, microId: string): void {
-  setUser(tgId, { state: "WARMUP", micro_id: microId, step: "w0" });
+  setUser(tgId, { state: "HOOK", micro_id: microId, step: "h" });
 }
 
 // ---------- лимит ДЗ (DB-слой, основной) ----------

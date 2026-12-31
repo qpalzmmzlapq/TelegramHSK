@@ -56,6 +56,7 @@ async function main(): Promise<void> {
   };
 
   for (const m of MICRO) {
+    push(m.title_zh, "A", keyOf(m.title_zh));
     for (const [zh] of m.words) push(zh, "A", keyOf(zh));
     const c = CONTENT[m.id];
     if (!c) continue;
@@ -66,7 +67,6 @@ async function main(): Promise<void> {
         push(l.zh, voice, key);
       }
     }
-    for (const li of c.listening) push(li.audio_zh, "A", keyOf(li.audio_zh));
   }
   for (const t of TONE_PY) push(t, "A", keyOf(t));
 
