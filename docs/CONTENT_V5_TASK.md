@@ -118,6 +118,16 @@ npx tsx .qwen/tmp/check_content.ts src/data/bot/goals/batchN.json
 - Оставлять слова без перевода/пиньиня, оставлять уроки с <4 репликами.
 - Писать диалоги-клоны или word-list реплики («哥哥，姐姐。»).
 
+## После правок контента (для агентов)
+
+1. Правь только `src/data/bot/goals/batchN.json` (уроки 48, по 4 цели).
+2. `npx tsx .qwen/tmp/check_content.ts src/data/bot/goals/batchN.json` → `CHECK OK`.
+3. `npm run content:build` (собирает `src/data/bot/lessons_content.ts`).
+4. `npm run validate` → `VALIDATE OK`.
+5. Если менялись тексты/стимулы — `npm run tts` (edge-tts + manifest v3, кэш
+   `/tmp/hsk-edge-cache`), затем снова `npm run validate`; `npm run smoke`.
+6. `npm run docs:gen` (обновить `docs/SCHEMA_example.json` и `docs/PILOT.md`).
+
 ## Критерии готовности
 
 `npx tsx .qwen/tmp/check_content.ts src/data/bot/goals/batchN.json` печатает

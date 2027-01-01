@@ -13,13 +13,23 @@ Legacy-состояния (`HOOK/PATTERN/DIALOGUE/THEORY/LISTENING/PRACTICE/HOME
 → WARMUP текущего/первого незавершённого урока, `completed` сохраняется.
 
 ## Онбординг и план
-- `src/onboarding.ts`: свободный текст → `parseProfile` (GigaChat 20с, retry,
-  строгий JSON, `ai_cache`) → `claimed_level=0` (без теста, `ZERO_SOFT`) или
-  `ADAPTIVE_TEST` из `placement_bank.ts` (48 заданий, адаптация ±1, кэш в
-  `users.placement_json`) → `provenMicros` → `completed` + `seedAssumed` +
-  `users.assumed_ready=0` → `buildPlan` (ИИ + проверка горизонта
-  `planRespectsHorizon`; fallback — `lessonOrder(goal)`), `users.plan_json`.
-- `/plan [текст]` — показать/перестроить; `/plan` без аргумента — показать.
+- `src/ai.ts`: единый GigaChat-клиент (OAuth token cache, таймауты, retry,
+  `ai_cache`, `extractJson`, `aiJson` c повтором при невалидном JSON, логи
+  `[ai] oauth/chat/fallback` без секретов, событие `ai_fallback`).
+- `src/onboarding.ts`: свободный текст → `parseProfile` (20с, retry, строгий/
+  толерантный JSON-профиль, `ai_cache`); при сбое — `heuristicProfile(text)`
+  (работа/путешествия/учёба/для себя + уровень) → `claimed_level=0` (без теста,
+  `ZERO_SOFT`) или `ADAPTIVE_TEST` из `placement_bank.ts` (48 заданий,
+  адаптация ±1, кэш в `users.placement_json`) → `provenMicros` → `completed` +
+  `seedAssumed` + `users.assumed_ready=0` → `buildPlan`: ИИ отдаёт
+  `parent_order` 5..15 + rationale, `orderParentsFeasible` подбирает
+  i+1-осуществимый порядок тем и разворачивает в micro_id (база 1–4 первой);
+  fallback — `lessonOrder(goal)`; результат в `users.plan_json`.
+- `/plan [текст]` — показать/перестроить (та же проверка i+1); при сбое ИИ
+  сохраняется текущий план.
+- Скрипты: `scripts/build_content.ts` (`npm run content:build`),
+  `scripts/gen_docs.ts` (`npm run docs:gen`), `scripts/edge_batch.py`
+  (пакетный edge-tts с кэшем `/tmp/hsk-edge-cache`).
 
 ## Поток урока
 - **WARMUP**: SRS-first (P1 самый просроченный неархивный due; P2 прошлый урок
@@ -58,7 +68,7 @@ Legacy-состояния (`HOOK/PATTERN/DIALOGUE/THEORY/LISTENING/PRACTICE/HOME
 - callback = `<payload>#<state_version>`, несовпадение → мягкий отказ.
 - per-user очередь (`enqueue`), троттлинг ≤20 msg/s, без `Promise.all`.
 - `scripts/tts.ts` + `scripts/edge_batch.py`: edge-tts A=`zh-CN-XiaoxiaoNeural`,
-  B=`zh-CN-YunxiNeural`, rate −10%, паузы 200 мс; целые диалоги (400 мс);
+  B=`zh-CN-YunxiNeural`, rate −10%, паузы 250 мс (тишина edge обрезается); целые диалоги (400 мс);
   fallback youdao/google/baidu + pitch-shift для Б; манифест v3 (sha1, text,
   voice, engine, duration_ms, kind, lesson, goal); ключи
   `sha1("A\0"+text)`/`sha1("B\0"+text)`/`sha1("DLG\0"+id+"\0"+goal)`.

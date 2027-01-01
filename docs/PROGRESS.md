@@ -21,7 +21,7 @@
       (4–8 реплик, разные ситуации, без противоречий/параллелизма), gist/detail,
       si, noticing, drill; docs/SCHEMA_example.json, docs/PILOT.md.
 - [x] Блок 4. Аудио v5: edge-tts (XiaoxiaoNeural женский / YunxiNeural мужской),
-      темп ~0.9×, паузы 200 мс, целые диалоги (400 мс), fallback-цепочка с
+      темп ~0.9×, паузы 250 мс (тишина edge обрезается), целые диалоги (400 мс), fallback-цепочка с
       pitch-shift для Б при одном движке, манифест v3 (sha1, voice, engine,
       duration_ms), duration-валидация, 1554 файла.
 - [x] Блок 5. Надёжность: единый GigaChat-клиент (20с/4с, 1 retry, ai_cache,
@@ -60,8 +60,9 @@
 - **БД**: схема v5 — users.plan_json/profile_json/placement_json/assumed_ready,
   ai_cache, remedial_log; миграция v4→v5 (L15b→L15a, g15a1→g15b1).
 - **GigaChat fallback**: при ошибке/таймауте/невалидном JSON — 1 retry, затем
-  детерминированный путь (кнопки цели/уровня + банк + план по цели); событие
-  `ai_fallback` и `onboarding_path:*`.
+  сначала `heuristicProfile(text)` (работа/путешествия/учёба/для себя + уровень),
+  затем кнопки цели/уровня + банк; план — порядок тем цели; события
+  `ai_fallback` и `onboarding_path:ai|heuristic|fallback`.
 
 ## Доп. фикс после деплоя: анализ свободного текста
 - Жалоба: «не работает анализ опыта и целей» — `GIGACHAT_CREDENTIALS` локально
@@ -84,3 +85,12 @@
   недоступности ИИ — fallback-порядок цели. Убран ложный цикл зависимостей от
   составных слов (这/个, 好/看).
 - `heuristicProfile` остаётся страховкой, если ИИ недоступен/ответил невалидно.
+
+## Актуализация документации (для других агентов)
+- Все доки синхронизированы с текущим состоянием: 48 микроуроков / 301 слово /
+  1554 mp3 / manifest v3, схема БД v5, ИИ-онбординг (AI + heuristic fallback),
+  ИИ-план по темам 5..15 с i+1-проверкой, коммиты `007ea27` → `8ca0a07` →
+  `073e7be`. Обновлены README, METHODOLOGY, USER_FLOW, ARCHITECTURE, FINAL_REPORT,
+  AUDIT, AUDIT_30 (пометка «исторический»), MIGRATION, CONTENT_V5_TASK,
+  .env.example, package.json (`content:build`, `docs:gen`); PILOT/SCHEMA
+  перегенерированы `scripts/gen_docs.ts`.

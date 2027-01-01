@@ -9,14 +9,16 @@
 ## Запуск
 
 1. @BotFather → `/newbot` → токен.
-2. `.env`: `BOT_TOKEN`, при необходимости `GIGACHAT_CREDENTIALS` (для ИИ-онбординга
-   и `/homework`-легаси; `AI_SELF=0` по умолчанию).
+2. `.env`: `BOT_TOKEN`, `GIGACHAT_CREDENTIALS` (Authorization key base64 от
+   `ClientID:ClientSecret`; нужен для ИИ-онбординга/плана, `/homework`-легаси и
+   `AI_SELF=1`; `AI_SELF=0` по умолчанию). При неверном ключе в логах будет
+   `[ai] oauth 400 ...`, а онбординг сработает через эвристический fallback.
 3. `npm ci`
 4. dev: `npm run dev`. Продакшен: `npm run build && npm start` (pm2).
 5. Аудио уже в репо (`assets/audio/`, 1554 mp3 + `manifest.json`). Регенерация:
    `npm run tts` (edge-tts: `zh-CN-XiaoxiaoNeural` женский / `zh-CN-YunxiNeural`
    мужской; fallback youdao/google/baidu с pitch-shift для Б, чтобы голоса были
-   различимы; темп ~0.9×, паузы 200 мс, целые диалоги с паузами 400 мс).
+   различимы; темп ~0.9×, паузы 250 мс (тишина edge обрезается), целые диалоги с паузами 400 мс).
 
 ### Проверки без живого Telegram
 
@@ -25,6 +27,8 @@ npm run typecheck   # tsc --noEmit → 0
 npm run validate    # все уроки × 4 цели + банк + аудио-манифест → exit 0
 npm run smoke       # миграция v5, AI-онбординг (mock), план, SELF/ролевая, SRS, ремедиация, retention
 npm run metrics     # DAU/WAU, активация, D1/D7, воронка, онбординг, AI fallback, ремедиация
+npm run content:build # src/data/bot/goals/*.json → lessons_content.ts
+npm run docs:gen    # docs/SCHEMA_example.json + docs/PILOT.md из контента
 ```
 
 ## Что умеет
@@ -34,9 +38,12 @@ npm run metrics     # DAU/WAU, активация, D1/D7, воронка, онб
   защита от инъекций) строит профиль → адаптивный тест 5–8 заданий из
   `placement_bank.ts` (понимание диалога/реплики, пропуск в контексте, уместная
   реплика — НЕ «переведи слово»; адаптация уровня ±1; кэш заданий в БД) →
-  персональный план (`users.plan_json`) с обоснованием. `claimed_level=0` — без
-  теста: мягкая тон-разминка → план с урока 1. При недоступности ИИ —
-  детерминированный fallback (кнопки цели/уровня + банк). `/plan` — показать,
+  персональный план (`users.plan_json`) с обоснованием: ИИ выбирает порядок тем
+  5..15, код проверяет i+1-осуществимость (`orderParentsFeasible`), база 1–4
+  первой. `claimed_level=0` — без теста: мягкая тон-разминка → план с урока 1.
+  Если ИИ недоступен/ответил невалидно — `heuristicProfile(text)` (работа/
+  путешествия/учёба/для себя + уровень) ведёт к тому же плану; кнопки
+  цели/уровня — только если текст не распознан. `/plan` — показать,
   `/plan <текст>` — перестроить.
 - **Урок v5**: staged listening (сначала аудио без текста + gist-вопрос, кнопка
   «Показать текст сразу»; потом текст + detail-вопрос); слова с якорями,

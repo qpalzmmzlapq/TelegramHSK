@@ -11,7 +11,9 @@
     "tts": "tsx scripts/tts.ts",
     "validate": "tsx scripts/validate.ts",
     "smoke": "tsx scripts/_smoke.ts",
-    "metrics": "tsx scripts/metrics.ts"
+    "metrics": "tsx scripts/metrics.ts",
+    "content:build": "tsx scripts/build_content.ts",
+    "docs:gen": "tsx scripts/gen_docs.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
