@@ -136,8 +136,10 @@ function boldWords(zh: string, words: W[]): string {
   for (const w of [...new Set(words.map((x) => x[0]))].sort((a, b) => b.length - a.length)) out = out.split(esc(w)).join(`<b>${esc(w)}</b>`);
   return out;
 }
-function dialogueHtml(gc: GoalContent, words: W[]): string {
-  return gc.dialogue.map((l) => `<b>${l.speaker}:</b> ${boldWords(l.zh, words)}\n<code>${esc(l.py)}</code>\n${esc(l.ru)}`).join("\n\n");
+function dialogueHtml(gc: GoalContent, words: W[], withRu = true): string {
+  return gc.dialogue.map((l) =>
+    `<b>${l.speaker}:</b> ${boldWords(l.zh, words)}\n<code>${esc(l.py)}</code>${withRu ? "\n" + esc(l.ru) : ""}`,
+  ).join("\n\n");
 }
 function dialogueCaption(gc: GoalContent, full: boolean): string {
   if (!full) return "🎧 Диалог целиком";
@@ -488,7 +490,11 @@ async function renderTextStep(ctx: Context, u: UserRow): Promise<void> {
   if (st === "dq") {
     await cleanupAudios(ctx, u.tg_id, stepKey(u));
     const q = gc.comprehension[0];
-    await replyHtml(ctx, V(ctx, "detail_q", { q: esc(q.q_ru) }), optionsKb(u, q.options_ru, (o) => `a:TD:${o}`));
+    await replyHtml(
+      ctx,
+      `${V(ctx, "text_no_ru")}\n\n${dialogueHtml(gc, m.words, false)}\n\n${V(ctx, "detail_q", { q: esc(q.q_ru) })}`,
+      optionsKb(u, q.options_ru, (o) => `a:TD:${o}`),
+    );
   }
 }
 

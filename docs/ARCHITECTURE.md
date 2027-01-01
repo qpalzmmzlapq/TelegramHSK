@@ -39,7 +39,8 @@ Legacy-состояния (`HOOK/PATTERN/DIALOGUE/THEORY/LISTENING/PRACTICE/HOME
 - **TEXT**: `s1` — ситуация + аудио без текста + кнопки «✅ Прослушал» /
   «🔁 Ещё раз» / «🙈 Показать текст сразу»; `gq` — gist (3 варианта);
   `s2` — текст построчно + аудио с полным caption + кнопка «К деталям»;
-  `dq` — detail-вопрос (ответ из ru-строк).
+  `dq` — detail-вопрос: диалог показывается повторно **без перевода**
+  (zh + пиньинь, `dialogueHtml(..., false)`), ответ из ru-строк.
 - **WORDS**: якоря, 🔊 по кнопке, 🧩 компоненты (CHISE IDS), интерактив ≤2
   (`wordTasks`: форматы zh_ru / ru_zh / audio_zh / odd, ротация по id урока).
 - **NOTES**: noticing (3 формулировки) → builder (picks в `users.picks`) → SI
