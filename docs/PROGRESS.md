@@ -52,21 +52,34 @@
   PILOT.md — 3 пилота (full 7 шагов / fast 4 шага / bonus+совет).
   tsc 0, validate 1 (только [7.15]), SMOKE OK, UNIT OK.
 
-**Осталось:** Блок 4 (NOTES contrast/freq_err_ru, WORDS 🧩 ≥80% → [7.15]),
-5 (валидатор → 0), 7 (AI-аудит → AUDIT.md), 8 (доки + FINAL_REPORT
-10 live-test + final commit + push). Остаток validate: только [7.15] (Блок 4).
+- **Блок 4 (качество теории/заданий) — аудит + контент ГОТОВ (interim-коммит, 2027-01-01):**
+  contrast+freq_err у ВСЕХ 51/51 уроков (curriculum.ts; образец — L10e; L11a
+  explain ≤3 предложений; L10e опечатка «после 比 не используется 很»);
+  components.ts +58 разложений (CHISE IDS) — [7.15] ЗАКРЫТ: 270/309 = 87.4%
+  (≥80%); bot.ts NT-хендлер — блок правила после noticing, перед builder:
+  правило (zh/ru/formula) + объяснение + КОНТРАСТНАЯ ПАРА ✅/❌ + «Частая
+  ошибка» (шаблон rule_block); WORDS — POS (POS_MAP) в списке слов; пилот
+  gen_docs.ts — NOTES (контраст + частая ошибка) + WORDS (POS). Аудит — уже
+  OK: SI со стимулом-аудио (target_form в стимуле и в фидбеке), WARMUP
+  P1/P2/P3, бюджет 12 интерактивных вопросов + 2 говорения (full), drill
+  slot+transform (финал = трансформация, ≠ builder, prompt уникален), похвалы
+  10/summary 6 шаблонов, wordTasks ≤2 (с аудио), «👌 Идёт!» отсутствует, SELF
+  L1–L6 (L5 GigaChat advisory 4с {ok,hint_ru≤120}, без канонического ответа в
+  вопросе, exit без штрафа). Приёмка: content:build 51, tsc 0, validate 0
+  ошибок, UNIT OK (27), SMOKE OK.
 
-**Точные следующие команды (Блок 4):**
-1. Читай §Блок 4 в этой же спеке (PROGRESS, чек-лист): NOTES — якорь→noticing→
-   объяснение + КОНТРАСТНАЯ ПАРА + «Частая ошибка»; SI со стимулом-аудио;
-   DRILL 2–3 шага (≥1 паттерн прошлого урока, prompt уникален); WORDS:
-   🧩 ≥80% реальные компоненты (сейчас 68.6% = [7.15]), ≤3 интерактивных;
-   SELF L1–L6 (L5 GigaChat advisory); любой фидбек = вердикт+форма+RU+причина;
-   ≥8 похвал; WARMUP P1/P2/P3; бюджет full ≤12 экранов (~5 мин), fast ~3 мин;
-   SUMMARY ≥5 шаблонов.
-2. Приёмка: `npm run content:build && npx tsc --noEmit && npm run validate`
-   (остаток 0) + `npm run test` + `npm run smoke`.
-3. Коммит «flow v8 block 4: …» + пометка PROGRESS.
+**Осталось:** Блок 4 — финал (проверка «≥1 паттерн прошлого урока» в DRILL,
+51 урок — вручную или валидатором 5.5), 5 (валидатор 5.1–5.8 → 0),
+7 (AI-аудит → AUDIT.md), 8 (доки + FINAL_REPORT 10 live-test + final commit +
+push). validate: 0 ошибок.
+
+**Точные следующие команды:**
+1. Финал Блока 4: по 51 урокам проверить, что ≥1 drill-шаг рециклирует
+   паттерн/слово ПЕРЕДНЕГО урока (спот-чек или чек валидатора 5.5),
+   коммит «flow v8 block 4: …» + пометка PROGRESS.
+2. Блок 5: читай §Блок 5 в этой же спеке (чек-лист 5.1–5.8) — дописать
+   проверки в scripts/validate.ts → 0 ошибок. Приёмка: content:build + tsc +
+   validate + test + smoke. Коммит.
 
 **НЕЗАКОММИЧЕННОГО НЕТ** (worktree чист).
 

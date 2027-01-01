@@ -11,7 +11,7 @@ import { wordFull, wordOptions, wordOptionsZh, grammarOptions, wordTasks, bonusW
 import { checkSelf } from "./selfcheck.js";
 import { BOT_PROFILE, BTN, vika } from "./data/bot/copy.js";
 import { packFor, type GoalPack } from "./data/bot/goal_packs.js";
-import { microById, WORD_INDEX, GRAMMAR_INDEX, selfKnown, type W } from "./data/bot/curriculum.js";
+import { microById, WORD_INDEX, GRAMMAR_INDEX, selfKnown, POS_MAP, type W } from "./data/bot/curriculum.js";
 import { TONE_PY, TONE_ZH } from "./data/bot/lessons_content.js";
 import { lessonV5, tokenizeZh, GOALS, GOAL_ROLE, GOAL_FRAME, type LessonV5, type Goal, type GoalContent, type RoleTurn } from "./content.js";
 import {
@@ -529,7 +529,7 @@ async function renderTextStep(ctx: Context, u: UserRow): Promise<void> {
 async function renderWords(ctx: Context, u: UserRow): Promise<void> {
   await cleanupAudios(ctx, u.tg_id, stepKey(u));
   const v = lessonV5(u.micro_id!);
-  const list = v.words.map((w) => `<b>${esc(w.zh)}</b>  <code>${esc(w.py)}</code> — ${esc(w.ru)}\n<i>В диалоге: ${esc(w.anchor)}</i>`).join("\n\n");
+  const list = v.words.map((w) => `<b>${esc(w.zh)}</b>  <code>${esc(w.py)}</code> — ${esc(w.ru)}${POS_MAP[w.zh] ? ` <i>(${esc(POS_MAP[w.zh])})</i>` : ""}\n<i>В диалоге: ${esc(w.anchor)}</i>`).join("\n\n");
   const kb = new InlineKeyboard();
   v.words.forEach((w, i) => {
     kb.text(`🔊 ${w.zh}`, cb(u, `au:w:${i}`)).text(`🧩 ${w.zh}`, cb(u, `co:${i}`));
@@ -1547,7 +1547,12 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
     const full = v.noticing.options_ru[opt];
     const why = shortWhy(v.grammar.explain);
     const nu = getUser(tg)!;
-    await editQ(ctx, V(ctx, ok ? "praise" : "wrong", { full: esc(full), why: esc(why) }),
+    let fb = V(ctx, ok ? "praise" : "wrong", { full: esc(full), why: esc(why) });
+    if (v.grammar.contrast) {
+      const c = v.grammar.contrast;
+      fb += `\n\n${V(ctx, "rule_block", { zh: esc(v.grammar.zh), ru: esc(v.grammar.ru), formula: esc(v.grammar.formula), explain: esc(v.grammar.explain), ok_zh: esc(c.ok_zh), ok_ru: esc(c.ok_ru), bad_zh: esc(c.bad_zh), bad_ru: esc(c.bad_ru), freq_err: esc(v.grammar.freq_err_ru ?? "") })}`;
+    }
+    await editQ(ctx, fb,
       new InlineKeyboard().text("Соберу сам →", cb(nu, "q:NB")));
     return;
   }

@@ -2,7 +2,7 @@
 // контента (flow v8): 3 пилота — full-урок, fast-урок, bonus-pack+совет.
 import { writeFileSync } from "node:fs";
 import { lessonV5, GOAL_ROLE } from "../src/content.js";
-import { MICRO } from "../src/data/bot/curriculum.js";
+import { MICRO, POS_MAP } from "../src/data/bot/curriculum.js";
 import { packFor } from "../src/data/bot/goal_packs.js";
 import { CAST_BY_KEY } from "../src/data/bot/cast.js";
 
@@ -29,8 +29,8 @@ if (castLine) md += `Каст: А = ${castA ? `${castA.ru} (${castA.name} ${cast
 if (evLine) md += `Событие: ${evLine}.\n\n`;
 md += `### WARMUP\n- Ситуация + «через ~5 минут поймёшь диалог и сможешь ${lv.title_ru}» + строка-фрейм цели + 1 вопрос SRS-first (P1 due / P2 прошлый урок / P3 лёгкий тон-превью без провала).\n\n`;
 md += `### TEXT\n- Ситуация: ${gc.situation}\n- Диалог:\n${gc.dialogue.map((l) => `  - ${l.speaker}: ${l.zh} (${l.py}) — ${l.ru}`).join("\n")}\n- Stage1 (аудио-подсчёт): ${gc.stage1.q_ru} → [${gc.stage1.options.join(" | ")}] (верно: ${gc.stage1.options[gc.stage1.correct_index]})\n- Gist: ${gc.gist.q_ru} → [${gc.gist.options_ru.join(" / ")}] (верно: ${gc.gist.options_ru[gc.gist.correct_index]})\n- Совет (после текста, text-only, в TTS не озвучивается): 💡 ${gc.tip_ru}\n- Detail: ${gc.comprehension.map((q) => `${q.q_ru} → [${q.options_ru.join(" / ")}]`).join("; ")}\n\n`;
-md += `### WORDS\n${lv.words.map((w) => `- **${w.zh}** \`${w.py}\` — ${w.ru} · якорь: «${w.anchor}» · 🧩 ${w.components.map((c) => c.ch + ": " + c.hint).join("; ")}`).join("\n")}\n\n`;
-md += `### NOTES\n- Якорь: «${lv.ruleAnchor}»\n- Правило: ${lv.grammar.zh} — ${lv.grammar.ru} (${lv.grammar.formula})\n- Объяснение: ${lv.grammar.explain}\n- Noticing: ${lv.noticing.q_ru} → [${lv.noticing.options_ru.join(" | ")}] (верно: ${lv.noticing.options_ru[lv.noticing.correct_index]})\n- Builder: ${lv.builder.prompt_ru} → ${lv.builder.answer.join(" ")}\n\n`;
+md += `### WORDS\n${lv.words.map((w) => `- **${w.zh}** ${POS_MAP[w.zh] ? `(${POS_MAP[w.zh]}) ` : ""}\`${w.py}\` — ${w.ru} · якорь: «${w.anchor}» · 🧩 ${w.components.map((c) => c.ch + ": " + c.hint).join("; ")}`).join("\n")}\n\n`;
+md += `### NOTES\n- Якорь: «${lv.ruleAnchor}»\n- Правило: ${lv.grammar.zh} — ${lv.grammar.ru} (${lv.grammar.formula})\n- Объяснение: ${lv.grammar.explain}\n${lv.grammar.contrast ? `- Контрастная пара: ✅ «${lv.grammar.contrast.ok_zh}» — ${lv.grammar.contrast.ok_ru} / ❌ «${lv.grammar.contrast.bad_zh}» — ${lv.grammar.contrast.bad_ru}\n` : ""}${lv.grammar.freq_err_ru ? `- Частая ошибка: ${lv.grammar.freq_err_ru}\n` : ""}- Noticing: ${lv.noticing.q_ru} → [${lv.noticing.options_ru.join(" | ")}] (верно: ${lv.noticing.options_ru[lv.noticing.correct_index]})\n- Builder: ${lv.builder.prompt_ru} → ${lv.builder.answer.join(" ")}\n\n`;
 md += `### SI\n- ${lv.si.stimulus_zh} (${lv.si.stimulus_py}) — ${lv.si.options_ru.join(" / ")} (верно: ${lv.si.options_ru[lv.si.correct_index]}), форма: ${lv.si.target_form}\n- Почему: ${lv.si.why_ru}\n\n`;
 md += `### DRILL\n${lv.drill.map((d, i) => `${i + 1}. [${d.kind}] ${d.prompt_ru} → ${d.answer.join(" ")}`).join("\n")}\n\n`;
 {

@@ -71,6 +71,9 @@ export const POOLS: Record<string, string[]> = {
     "🔎 Что общего в этих репликах?\n{examples}\n\nВыбери верное объяснение:",
   ],
   notes_intro: ["📖 Правило урока. В диалоге было: «{anchor}»", "📖 Одно правило — из живого диалога. Было: «{anchor}»"],
+  rule_block: [
+    "📖 Правило: <b>{zh}</b> — {ru}\n<i>{formula}</i>\n{explain}\n✅ «{ok_zh}» — {ok_ru}\n❌ «{bad_zh}» — {bad_ru}\n<i>Частая ошибка: {freq_err}</i>",
+  ],
   si_q: ["🧠 Послушай и выбери смысл.\n\n<b>{zh}</b>\n<code>{py}</code>", "🧠 Выбери, что сказано, — слушай и смотри на форму:\n\n<b>{zh}</b>\n<code>{py}</code>"],
   drill_intro: ["🏋️ Упражнение: {n}/2 — {prompt}", "🏋️ Цепочка: шаг {n}/2 — {prompt}"],
   self_role: [
