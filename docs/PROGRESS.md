@@ -21,9 +21,16 @@
     li/wang, chen/li, chen/bai, li/anna), 0 ошибок по L01a–L09c; horizon-фиксы:
     L07d «我在公司»→без 在 (在 — с L08a), stage1 工作 2→3 (подстрока в
     «你工作哪里»).
+  - **batch4 (L10a–L12c) — ГОТОВ** (commit `669a260`): 13 каст-диалогов
+    (bai/wang, wang/li, bai/anna, anna/wang, chen/bai, chen/anna, li/wang,
+    bai/anna, chen/li, li/bai, anna/bai, chen/wang, li/wang), 0 ошибок по
+    L10a–L12c; фиксы: title_zh verbatim в диалоге L10a (很便宜)/L10e
+    (他比我高)/L11b (我正在学习) — иначе падают И [7.12], И [7.4]-якорь
+    (anchors.rule = первая строка с title, content.ts:564), L10d «我要一些»→
+    «买一些» (要 — с L11c, [4.1]+smoke planRespectsHorizon), L11c stage1 猫
+    2→3 (подстроки 我要猫/你要猫吗/一只猫).
 
-**Осталось (Блок 2):** переписать диалоги **batch4 (L10a–L12c)**,
-**batch5 (L13a–L15a)** по
+**Осталось (Блок 2):** переписать диалоги **batch5 (L13a–L15a)** по
 образцу batch1.json/batch2.json, затем TTS по хэшу (Блок 6), дальше Блоки 4/5/7/8.
 
 **Точные следующие команды (на каждый батч):**
@@ -169,6 +176,28 @@ content:build 51, SMOKE OK, validate — 0 ошибок по L01a–L09c. Ост
 [4.2]+[7.4] по L10b–L13c (батчи 4–5), [7.15] 68.6% (Блок 4/6), [7.17] TTS
 (Блок 6).
 
+**Блок 2 batch4 (L10a–L12c) — ЗАВЕРШЁН (commit `669a260`).** 13
+каст-событийных диалогов (L10a–L10c — треть 2: 9 реплик ≤10 hanzi;
+L10d–L12c — треть 3: 12 реплик ≤14 hanzi):
+L10a bai/wang (рынок: цены 钱/元/块/便宜/贵/真/买/卖), L10b wang/li
+(фрукты+одежда, 怎么样/苹果/衣服/大/白/香蕉), L10c bai/anna (прилагательные,
+漂亮/小/新/好看/好听/好玩儿), L10d anna/wang (магазин: 这/那+些),
+L10e chen/bai (сравнение 比, 高/快/慢/干净/远/样/坏), L10f chen/anna
+(最, 难/重要/明白/认真), L10g li/wang (更, сравнение вещей),
+L11a bai/anna (вкус/оценка, 穿/觉得/对/喜欢/错), L11b chen/li
+(процесс 正在, 爱/非常/多/少/着), L11c li/bai (животные, 要/不要/猫/狗/只/又/关),
+L12a anna/bai (погода, 天气/下雨/雪/外边/感冒/舒服), L12b chen/wang
+(холод/снег, 冷/热/有点儿/身体/药), L12c li/wang (болезнь, 太/生病/看病/
+好吃/饿/渴/累). В каждом: все слова урока + title_zh verbatim, реактив, Q→A
+следующей репликой, new-word answer, финал=развязка, event+tip_ru+partner,
+каст в 100% батча. Ловушки: anchors.rule = первая строка с точным title_zh
+(content.ts:564) — если title не в диалоге, падают И [7.12], И [7.4]-якорь
+(исправлено L10a/L10e/L11b); 要 — слово L11c (L10d «买一些!»); smoke
+`planRespectsHorizon` проверяет ВСЕ тексты урока (lessonTexts: dialogue+
+title+formula+si+drill+self) — шире, чем [4.1]. Приёмка: tsc 0,
+content:build 51, SMOKE OK, validate — 0 ошибок по L01a–L12c. Остаток:
+[7.4]×42 по L13a–L15a (batch5), [7.15] 68.6% (Блок 4/6), [7.17] TTS (Блок 6).
+
 ## Чек-лист блоков v8
 
 - [x] Блок 1. Полный силлабус HSK1: curriculum.ts — 15 тем / 51 микро /
@@ -189,8 +218,9 @@ content:build 51, SMOKE OK, validate — 0 ошибок по L01a–L09c. Ост
       местоимения; «💡 Совет Вики» после текста (text-only); словарь POS+якорь;
       SELF-партнёр = персонаж каста (2 хода, естественный recast). Батчи 5–10,
       коммит на батч. ПРОГРЕСС: инфраструктура + batch1/5 (L01a–L04a) +
-      batch2/5 (L04b–L06c) + batch3/5 (L07a–L09c) — 0 ошибок по L01a–L09c;
-      дальше batch4 (L10a–L12c), batch5 (L13a–L15a) + TTS по хэшу.
+      batch2/5 (L04b–L06c) + batch3/5 (L07a–L09c) +
+      batch4/5 (L10a–L12c) — 0 ошибок по L01a–L12c;
+      дальше batch5 (L13a–L15a) + TTS по хэшу.
 - [ ] Блок 3. Онбординг и планы полного покрытия: PLAN = 100% grammar-micro
       для каждого пользователя (placement НЕ режет темы, даёт mode=fast);
       fast-урок (~3 мин): TEXT+detail→SI→DRILL→SELF (без WARMUP-вопроса/WORDS/
