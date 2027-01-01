@@ -89,13 +89,13 @@ export interface WordTask {
   audioText?: string;
 }
 
-/** Интерактив по словам урока: ≤2 задания, формат чередуется по id урока. */
+/** Интерактив по словам урока: ≤2 задания, формат чередуется по id урока;
+ *  ≥1 закрытая аудио-задача (3.5/4.5) — если ротация её не дала, последнее заменяем на audio_zh. */
 export function wordTasks(microId: string, m: { words: W[] }): WordTask[] {
   const items = wordMatchItems(m);
   const formats: WordTaskFormat[] = ["zh_ru", "ru_zh", "audio_zh", "odd"];
   const baseFmt = hash(microId + "wf") % formats.length;
-  return items.map((w, i) => {
-    const fmt = formats[(baseFmt + i) % formats.length];
+  const mk = (w: W, fmt: WordTaskFormat): WordTask => {
     if (fmt === "zh_ru") {
       const o = wordOptions("w" + w[0]);
       return { format: fmt, word: w, prompt_ru: `Что значит «${w[0]}» (${w[1]})?`, options: o.opts, correct: o.correct };
@@ -119,5 +119,8 @@ export function wordTasks(microId: string, m: { words: W[] }): WordTask[] {
     }
     const { opts, correct } = shuffleOpts(correctRu, pool, microId + "odd" + w[0]);
     return { format: fmt, word: w, prompt_ru: "Какое значение НЕ из этого урока?", options: opts, correct };
-  });
+  };
+  const tasks = items.map((w, i) => mk(w, formats[(baseFmt + i) % formats.length]));
+  if (!tasks.some((t) => t.format === "audio_zh" && t.audioText)) tasks[tasks.length - 1] = mk(items[tasks.length - 1], "audio_zh");
+  return tasks;
 }

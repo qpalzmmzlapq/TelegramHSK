@@ -376,12 +376,12 @@ function skeletonOf(a: string, m: { words: W[] }): string {
 
 export interface SelfOverride { a_zh: string; a_ru: string; accepts: string[]; a2_zh?: string; a2_ru?: string }
 const SELF_OVERRIDES: Record<string, SelfOverride> = {
-  L01a: { a_zh: "你好，谢谢", a_ru: "Привет, спасибо", accepts: ["你好谢谢", "谢谢你", "你好", "谢谢"], a2_zh: "谢谢你", a2_ru: "Спасибо тебе" },
-  L01b: { a_zh: "你好吗", a_ru: "Как дела?", accepts: ["你好吗", "你，好吗", "你好"] },
+  L01a: { a_zh: "你好，谢谢", a_ru: "Привет, спасибо", accepts: ["你好谢谢", "谢谢你", "你好", "谢谢"], a2_zh: "你好吗", a2_ru: "Как дела?" },
+  L01b: { a_zh: "你好吗", a_ru: "Как дела?", accepts: ["你好吗", "你，好吗", "你好"], a2_zh: "你认识吗", a2_ru: "Мы знакомы?" },
   L01c: { a_zh: "好吧", a_ru: "Ладно", accepts: ["好吧", "好吧，谢谢", "好", "你好"] },
-  L02c: { a_zh: "你叫什么名字", a_ru: "Как тебя зовут?", accepts: ["你叫什么名字", "你叫什么", "您叫什么名字", "你叫什么名字吗"] },
-  L03c: { a_zh: "你哪里人", a_ru: "Ты откуда?", accepts: ["你哪里人", "你是哪里人", "您哪里人", "你哪儿人"] },
-  L06b: { a_zh: "你的电话是多少", a_ru: "Какой у тебя номер телефона?", accepts: ["你的电话是多少", "你电话是多少", "您的电话是多少", "你的手机是多少"] },
+  L02c: { a_zh: "你叫什么名字", a_ru: "Как тебя зовут?", accepts: ["你叫什么名字", "你叫什么", "您叫什么名字", "你叫什么名字吗"], a2_zh: "你很高兴吗", a2_ru: "Ты рад?" },
+  L03c: { a_zh: "你哪里人", a_ru: "Ты откуда?", accepts: ["你哪里人", "你是哪里人", "您哪里人", "你哪儿人"], a2_zh: "你是老师吗", a2_ru: "Ты учитель?" },
+  L06b: { a_zh: "你的电话是多少", a_ru: "Какой у тебя номер телефона?", accepts: ["你的电话是多少", "你电话是多少", "您的电话是多少", "你的手机是多少"], a2_zh: "你打电话吗", a2_ru: "Ты звонишь?" },
   L10b: { a_zh: "苹果怎么样", a_ru: "Как тебе яблоко?", accepts: ["苹果怎么样", "苹果好不好", "苹果呢", "水果怎么样"] },
   L03b: { a_zh: "我的老师", a_ru: "Мой учитель", accepts: ["我的老师", "我的同学", "我的男朋友", "我的女朋友"] },
   L04b: { a_zh: "我有家人", a_ru: "У меня есть семья", accepts: ["我有家人", "我没有家人", "我有爸爸", "我有妈妈", "我有哥哥", "我有妹妹"] },
@@ -401,7 +401,8 @@ function buildSelfV5(m: { id: string; title_zh: string; title_ru: string; words:
   let a2 = a_zh;
   let a2ru = a_ru;
   let kind2: "neg" | "q" | "alt" = "alt";
-  if (neg && neg !== a_zh) { a2 = neg; a2ru = a_ru; kind2 = "neg"; }
+  if (ov?.a2_zh) { a2 = ov.a2_zh; a2ru = ov.a2_ru ?? a_ru; kind2 = "alt"; }
+  else if (neg && neg !== a_zh) { a2 = neg; a2ru = a_ru; kind2 = "neg"; }
   else if (q && q !== a_zh) { a2 = q; a2ru = `${a_ru}?`; kind2 = "q"; }
   else if (altAcc) { a2 = altAcc; a2ru = a_ru; kind2 = "alt"; }
   else { a2 = a_zh + "吗"; a2ru = `${a_ru}?`; kind2 = "q"; }
@@ -409,12 +410,14 @@ function buildSelfV5(m: { id: string; title_zh: string; title_ru: string; words:
   const skeleton2 = skeletonOf(a2, m);
   const accepts2 = buildAccepts(a2, m, allowed);
   const why2 = kind2 === "neg" ? "А теперь скажи с отрицанием" : kind2 === "q" ? "Теперь задай вопрос" : "Скажи по-другому";
+  // 3.3: на утверждение не отвечаем «спасибо» — хвалим
+  const q1 = /[?？吗呢吧]/.test(a_zh);
   const turns: [RoleTurn, RoleTurn] = [
     {
       role: "партнёр", bot_zh: "你好！", bot_ru: "Здравствуйте!",
       prompt_ru: `Скажи: «${a_ru}».`, skeleton, a_zh, a_ru, accepts,
       recast_zh: `${a_zh}！`, recast_ru: `А, ${a_ru}!`,
-      react_zh: "好！谢谢！", react_ru: "Хорошо! Спасибо!",
+      react_zh: q1 ? "好！谢谢！" : "很好！", react_ru: q1 ? "Хорошо! Спасибо!" : "Отлично!",
     },
     {
       role: "партнёр", bot_zh: "好。", bot_ru: "Хорошо.",

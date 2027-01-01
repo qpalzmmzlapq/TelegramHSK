@@ -205,7 +205,7 @@
   .env.example, package.json (`content:build`, `docs:gen`); PILOT/SCHEMA
   перегенерированы `scripts/gen_docs.ts`.
 
-## HANDOVER (состояние на 2027-01-01, после Блоков 1–2)
+## HANDOVER (состояние на 2027-01-01, после Блоков 1–3)
 
 **Коммит Блока 1: `ff4b1e5` (main).** `.env`/VPS не тронуты.
 
@@ -227,13 +227,22 @@
   fail=0 orphans=301 (edge-tts: А=Xiaoxiao, Б=Yunxi, rate -10%,
   манифест v3; все 821 ошибка 7.17 закрыты).
 
-**Валидатор: 75 ошибок — ТОЛЬКО [4.5], базовые (были и на `ff4b1e5`),
-все в SELF/WORDS-сборщиках, не в диалогах → Блок 3:**
-- 45× «спасибо»-реакция на утверждение (SELF ход1), 26× в WORDS нет
-  аудио-задачи, 4× ход 2 не отрицание/вопрос.
-- Чинить в `src/content.ts` (`buildSelfV5` — react_zh/why2,
-  `SELF_OVERRIDES`) и в `src/options.ts` (wordTasks/audio).
+**Блок 3 (75×[4.5] в SELF/WORDS-сборщиках) — завершён:**
+- 45× «спасибо»-реакция на утверждение (SELF ход1): `buildSelfV5` (content.ts) —
+  реакция хода 1 теперь условная: утверждение (без ?/？/吗/呢/吧 в a_zh) →
+  «很好！» (Отлично!), вопрос → «好！谢谢！». 谢谢 на ход1 остаётся только на вопрос.
+- 4× ход 2 не отрицание/вопрос: в SELF_OVERRIDES добавлены `a2_zh`/`a2_ru`
+  (приоритет над цепочкой negVariant/questionVariant) — L01a «你好吗»,
+  L01b «你认识吗», L02c «你很高兴吗», L03c «你是老师吗», L06b «你打电话吗».
+- 26× в WORDS нет аудио-задачи: `wordTasks` (options.ts) — после ротации
+  форматов, если аудио-задачи нет, последнее задание заменяется на audio_zh
+  (audioText = слово; аудио у слов всегда есть, TTS kind "word").
+- `docs/PILOT.md`, `docs/SCHEMA_example.json` перегенерированы
+  (`npm run docs:gen`) — PILOT дополнительно догнал контент Блока 2.
 
 **Зелёное:** `npm run typecheck` 0; `npm run content:build` 48;
-`npm run validate` 75 (только базовые 4.5); TTS 0 fail.
-**Дальше:** Блок 3 (75×[4.5] в SELF/WORDS), затем смоук + деплой.
+`npm run validate` — 0 ошибок («VALIDATE OK: уроков 48, слов 301»);
+`npm run smoke` OK; TTS 0 fail (манифест v3, 927 файлов).
+**Дальше:** по чек-листу — Блок 5 (аудит уроков, docs/AUDIT.md) и Блок 6
+(доки + FINAL_REPORT + финальный push). Деплой на VPS — отдельный workflow
+(см. память: server_deployment), по явному запросу.
