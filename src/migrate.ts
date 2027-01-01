@@ -14,5 +14,9 @@ export const OLD_TO_NEW: Record<string, string[]> = {
   L12a: ["L12a"], L12b: ["L12b"], L12c: ["L12c"], L12d: ["L12b"],
   L13a: ["L13a"], L13b: ["L13b"], L13c: ["L13c"], L13d: ["L13c"], L13e: ["L13b", "L13c"],
   L14a: ["L14a"], L14b: ["L14b"], L14c: ["L14c"],
-  L15a: ["L15a"], L15b: ["L15b"],
+  L15a: ["L15a"], L15b: ["L15a"],
 };
+
+// v4 (49 уроков) → v5 (48 уроков): L15b объединён в L15a (правило 也, 和 — заметка).
+export const V4_TO_V5: Record<string, string[]> = { L15b: ["L15a"] };
+export const V5_RULE_REMAP: Record<string, string> = { g15a1: "g15b1" };

@@ -7,6 +7,7 @@
 // L6 без ИИ: эталон + мягкий SRS главного правила урока
 import { pinyin } from "pinyin-pro";
 import type { G } from "./data/bot/curriculum.js";
+import { aiJson } from "./ai.js";
 
 export interface SelfItem {
   q_ru: string; q_zh: string; a_zh: string; a_ru: string; accepts: string[];
@@ -185,6 +186,7 @@ export interface AiSelfOpts {
   credentials?: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  tgId?: number;
 }
 
 const SYSTEM_AI = `Ты проверяешь ответ новичка HSK 1 по целевой формуле урока.
@@ -193,54 +195,23 @@ ok=true только если ответ соответствует формул
 hint_ru — одна строка подсказки по-русски, не длиннее 120 символов.`;
 
 async function aiVerdict(input: string, self: SelfItem, rule: G, opts: AiSelfOpts): Promise<{ ok: boolean; hint_ru: string } | null> {
-  const fetchImpl = opts.fetchImpl ?? fetch;
-  const credentials = opts.credentials ?? process.env.GIGACHAT_CREDENTIALS ?? "";
-  if (!opts.enabled || !credentials) return null;
-  const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 4000);
-  try {
-    const authKey = credentials.includes(":") ? Buffer.from(credentials).toString("base64") : credentials;
-    const oauth = await fetchImpl("https://ngw.devices.sberbank.ru:9443/api/v2/oauth", {
-      method: "POST",
-      signal: ctrl.signal,
-      headers: {
-        Authorization: `Basic ${authKey}`,
-        RqUID: crypto.randomUUID(),
-        "Content-Type": "application/x-www-form-urlencoded",
-        Accept: "application/json",
-      },
-      body: `scope=${encodeURIComponent(process.env.GIGACHAT_SCOPE ?? "GIGACHAT_API_PERS")}`,
-    });
-    if (!oauth.ok) return null;
-    const tok = (await oauth.json()) as { access_token?: string };
-    if (!tok.access_token) return null;
-    const url = (process.env.GIGACHAT_API_URL || "https://api.giga.chat/v1") + "/chat/completions";
-    const res = await fetchImpl(url, {
-      method: "POST",
-      signal: ctrl.signal,
-      headers: { Authorization: `Bearer ${tok.access_token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: process.env.GIGACHAT_MODEL || "GigaChat",
-        temperature: 0.1,
-        messages: [
-          { role: "system", content: SYSTEM_AI },
-          { role: "user", content: JSON.stringify({ formula: rule.formula, target: self.a_zh, question: self.q_ru, answer: input }) },
-        ],
-      }),
-    });
-    if (!res.ok) return null;
-    const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const content = j.choices?.[0]?.message?.content ?? "";
-    const m = content.match(/\{[\s\S]*\}/);
-    if (!m) return null;
-    const parsed = JSON.parse(m[0]) as { ok?: unknown; hint_ru?: unknown };
-    if (typeof parsed.ok !== "boolean" || typeof parsed.hint_ru !== "string") return null;
-    return { ok: parsed.ok, hint_ru: parsed.hint_ru.slice(0, 120) };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(to);
-  }
+  if (!opts.enabled) return null;
+  const creds = opts.credentials ?? process.env.GIGACHAT_CREDENTIALS ?? "";
+  if (!creds) return null;
+  const res = await aiJson(
+    [
+      { role: "system", content: SYSTEM_AI },
+      { role: "user", content: JSON.stringify({ formula: rule.formula, target: self.a_zh, question: self.q_ru, answer: input }) },
+    ],
+    (v) => {
+      if (!v || typeof v !== "object") return null;
+      const o = v as Record<string, unknown>;
+      if (typeof o.ok !== "boolean" || typeof o.hint_ru !== "string") return null;
+      return { ok: o.ok, hint_ru: o.hint_ru.slice(0, 120) };
+    },
+    { timeoutMs: opts.timeoutMs ?? 4000, retry: 1, cache: true, tgId: opts.tgId, temperature: 0.1, maxTokens: 200, fetchImpl: opts.fetchImpl }
+  );
+  return res.value;
 }
 
 /** Полная лестница L1–L6 (ИИ вызывается только если L1–L4 не приняли и включён флаг). */

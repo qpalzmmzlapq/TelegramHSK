@@ -13,8 +13,9 @@ export const AUDIO_DIR = process.env.AUDIO_DIR || join(here, "..", "assets", "au
 export type Voice = "A" | "B";
 
 const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
-export const keyOf = (text: string): string => sha1(text);
+// Ключ = sha1(voice + "\0" + text): голоса A и B всегда имеют разные файлы.
 export const keyOfVoice = (text: string, voice: Voice): string => sha1(voice + "\u0000" + text);
+export const keyOf = (text: string): string => keyOfVoice(text, "A");
 export const keyOfDialogue = (microId: string, goal: string): string => sha1(`DLG\u0000${microId}\u0000${goal}`);
 const pathForKey = (key: string): string => join(AUDIO_DIR, key + ".mp3");
 export const audioPath = (text: string): string => pathForKey(keyOf(text));

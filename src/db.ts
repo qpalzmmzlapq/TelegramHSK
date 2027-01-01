@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { OLD_TO_NEW } from "./migrate.js";
+import { OLD_TO_NEW, V4_TO_V5, V5_RULE_REMAP } from "./migrate.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATA_DIR || join(here, "..", "data");
@@ -71,6 +71,18 @@ CREATE TABLE IF NOT EXISTS events (
   name TEXT,
   ts TEXT
 );
+CREATE TABLE IF NOT EXISTS ai_cache (
+  key TEXT PRIMARY KEY,
+  prompt_hash TEXT,
+  response TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS remedial_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tg_id INTEGER,
+  rule_id TEXT,
+  ts TEXT
+);
 `);
 
 const USER_COLS: [string, string][] = [
@@ -84,6 +96,10 @@ const USER_COLS: [string, string][] = [
   ["layout_shown", "INTEGER DEFAULT 0"],
   ["plan_date", "TEXT"],
   ["last_reminder_date", "TEXT"],
+  ["plan_json", "TEXT"],
+  ["profile_json", "TEXT"],
+  ["placement_json", "TEXT"],
+  ["assumed_ready", "INTEGER DEFAULT 1"],
 ];
 const cols = (table: string): Set<string> =>
   new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((r) => r.name));
@@ -114,6 +130,24 @@ if (version < 4) {
     if (mapped && mapped[0]) db.prepare("UPDATE users SET micro_id = ? WHERE tg_id = ?").run(mapped[0], u.tg_id);
   }
   db.exec("PRAGMA user_version = 4");
+}
+
+const version2 = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+if (version2 < 5) {
+  // v4→v5: L15b → L15a (объединённый урок), правило g15a1 → g15b1
+  const rows = db.prepare("SELECT tg_id, micro_id, completed_at FROM progress WHERE micro_id = 'L15b'").all() as
+    { tg_id: number; micro_id: string; completed_at: string }[];
+  const ins = db.prepare("INSERT OR IGNORE INTO progress (tg_id, micro_id, completed_at) VALUES (?, ?, ?)");
+  for (const r of rows) {
+    ins.run(r.tg_id, "L15a", r.completed_at);
+    db.prepare("DELETE FROM progress WHERE tg_id = ? AND micro_id = 'L15b'").run(r.tg_id);
+  }
+  db.prepare("UPDATE users SET micro_id = 'L15a' WHERE micro_id = 'L15b'").run();
+  for (const [oldRule, newRule] of Object.entries(V5_RULE_REMAP)) {
+    db.prepare("UPDATE srs_items SET ref_id = ? WHERE ref_id = ? AND kind = 'grammar'").run(newRule, oldRule);
+  }
+  void V4_TO_V5;
+  db.exec("PRAGMA user_version = 5");
 }
 
 export const nowIso = () => new Date().toISOString();

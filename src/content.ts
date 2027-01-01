@@ -1,54 +1,69 @@
-// src/content.ts — схема контента урока v4 (материализация из curriculum + base-диалогов).
-// 4 варианта цели: situation, dialogue, comprehension, anchors (правило→строка, слово→строка).
-// Общие поля: words с якорями, grammar (ровно 1), builder, drill[3], self.accepts, grammarEx, summary.
+// src/content.ts — схема контента урока v5 (материализация из curriculum + goals/*.json).
+// 4 оригинальных варианта цели (situation, dialogue, gist, detail, anchors), слова с якорями
+// и компонентами, 1 правило + noticing, builder, structured input (si), drill с interleaving
+// и финальной трансформацией, SELF — мини-ролевая на 2 хода с accepts и recast.
+import { createHash } from "node:crypto";
 import { pinyin } from "pinyin-pro";
 import { MICRO, WORD_INDEX, microById, allowedUpTo, type W, type G } from "./data/bot/curriculum.js";
-import { CONTENT, GOALS, type Goal, type BaseLine } from "./data/bot/lessons_content.js";
+import { CONTENT, GOALS, type Goal, type Line, type SiData } from "./data/bot/lessons_content.js";
+import { charHint, hasComponents } from "./data/bot/components.js";
 import { hash, rotate, pickN, esc } from "./ui.js";
 import { lessonOrder } from "./order.js";
 
-export interface DialogueLine { speaker: string; zh: string; py: string; ru: string; }
+export interface DialogueLine { speaker: "А" | "Б"; zh: string; py: string; ru: string; }
+export interface GistQ { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
 export interface ComprehensionQ { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
 export interface GoalContent {
   situation: string;
   dialogue: DialogueLine[];
+  gist: GistQ;
   comprehension: ComprehensionQ[];
   anchors: { rule: string; words: Record<string, string> };
 }
-export interface DrillStep { prompt_ru: string; tokens: string[]; answer: string[]; g: string; }
-export interface SelfItem { q_ru: string; q_zh: string; a_zh: string; a_ru: string; accepts: string[]; }
+export interface WordV5 { zh: string; py: string; ru: string; anchor: string; components: { ch: string; hint: string; real: boolean }[]; }
+export interface NoticingQ { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
+export interface SiV5 {
+  stimulus_zh: string; stimulus_py: string; audio_ref: string;
+  options_ru: [string, string, string]; correct_index: number; target_form: string;
+}
+export interface DrillStep { prompt_ru: string; tokens: string[]; answer: string[]; g: string; kind: "slot" | "transform"; }
+export interface RoleTurn {
+  role: string;
+  bot_zh: string; bot_ru: string;
+  prompt_ru: string; skeleton: string;
+  a_zh: string; a_ru: string; accepts: string[];
+  recast_zh: string; recast_ru: string;
+  react_zh: string; react_ru: string;
+}
+export interface SelfV5 {
+  a_zh: string; a_ru: string; skeleton: string; accepts: string[];
+  turns: Record<Goal, [RoleTurn, RoleTurn]>;
+}
 export interface GrammarEx { id: string; correct: string; wrong: string[]; }
-export interface LessonV4 {
-  id: string;
-  parent: number;
-  title_zh: string;
-  title_ru: string;
-  focus: string;
-  words: { zh: string; py: string; ru: string; anchor: string }[];
-  grammar: G;
-  ruleAnchor: string;
+export interface LessonV5 {
+  id: string; parent: number; title_zh: string; title_ru: string; focus: string;
+  words: WordV5[]; grammar: G; ruleAnchor: string;
   goals: Record<Goal, GoalContent>;
+  noticing: NoticingQ;
   builder: { prompt_ru: string; tokens: string[]; answer: string[]; g: string };
+  si: SiV5;
   drill: DrillStep[];
-  self: SelfItem;
+  self: SelfV5;
   grammarEx: GrammarEx;
   summary: string;
 }
 
 export const ALL_ZH: Set<string> = new Set(Object.values(WORD_INDEX).map((w) => w[0]));
 const MAX_WLEN = Math.max(...Object.keys(WORD_INDEX).map((k) => k.slice(1).length));
+const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
+const keyOfA = (text: string) => sha1("A\u0000" + text);
 
 export function tokenizeZh(s: string, allow?: Set<string>): string[] | null {
   const out: string[] = [];
   let i = 0;
   while (i < s.length) {
     const ch = s[i];
-    if (!/[\u3400-\u9fff]/.test(ch)) {
-      if (out.length === 0) return null;
-      out[out.length - 1] += ch;
-      i++;
-      continue;
-    }
+    if (!/[\u3400-\u9fff]/.test(ch)) { i++; continue; }
     let done = false;
     for (let len = Math.min(MAX_WLEN, s.length - i); len >= 1; len--) {
       const w = s.slice(i, i + len);
@@ -63,131 +78,108 @@ export function autoPy(zh: string): string {
   return pinyin(zh, { toneType: "symbol", type: "array", nonZh: "removed" }).join(" ");
 }
 
-const SIT_PREFIX: Record<Goal, string> = {
-  travel: "Ты в поездке.",
-  work: "Ты на работе.",
-  study: "Ты на учёбе.",
-  self: "Ты говоришь о себе.",
-};
-
-/** Общее для всех 4 целей множество слов: пересечение префиксов всех 4 порядков + слова урока. */
 export function commonAllowed(microId: string): Set<string> {
-  const id = microId;
-  const order = GOAL_ORDER_SAFE();
   const inter = new Set<string>();
+  let first = true;
   for (const goal of GOALS) {
-    const ord = order(goal);
-    const idx = ord.indexOf(id);
+    const ord = lessonOrder(goal);
+    const idx = ord.indexOf(microId);
     const prefix = new Set(ord.slice(0, idx + 1));
-    if (goal === "travel") for (const x of prefix) inter.add(x);
-    else for (const x of [...inter]) if (!prefix.has(x)) inter.delete(x);
+    const words = new Set(MICRO.filter((m) => prefix.has(m.id)).flatMap((m) => m.words.map((w) => w[0])));
+    if (first) { for (const w of words) inter.add(w); first = false; }
+    else for (const w of [...inter]) if (!words.has(w)) inter.delete(w);
   }
-  return new Set(MICRO.filter((m) => inter.has(m.id)).flatMap((m) => m.words.map((w) => w[0])));
+  return inter;
 }
 
-/** Ленивый доступ к lessonOrder (разрывает цикл импорта fsm↔content). */
-let _orderFn: ((goal: string) => string[]) | null = null;
-export function setOrderFn(fn: (goal: string) => string[]): void { _orderFn = fn; }
-const GOAL_ORDER_SAFE = () => _orderFn ?? lessonOrder;
+const OTHER_RU: string[] = ["Хорошо.", "Спасибо.", "Привет!", "До свидания.", "Понятно.", "Ладно.", "Всё в порядке."];
 
-function pairOrder(base: BaseLine[], goal: Goal): BaseLine[] {
-  // base = пары Q/A (нечётное кол-во реплик допустимо в конце).
-  const pairs: BaseLine[][] = [];
-  for (let i = 0; i < base.length; i += 2) pairs.push(base.slice(i, i + 2));
-  const swapped = goal === "study" || goal === "self";
-  const rot = goal === "work" || goal === "self" ? 1 : 0;
-  const ordered = rotate(pairs, rot).flat();
-  return swapped ? ordered.map((l) => ({ ...l, s: l.s === "А" ? "Б" : "А" } as BaseLine)) : ordered;
-}
-
-function makeComprehension(lines: DialogueLine[], seed: string): ComprehensionQ[] {
+function makeDetailComprehension(lines: DialogueLine[], seed: string): ComprehensionQ[] {
   const rus = lines.map((l) => l.ru);
-  let qIdx = 0;
+  let qIdx = -1;
   for (let i = 0; i < lines.length - 1; i++) {
-    if (lines[i].ru.includes("?") && lines[i + 1].speaker !== lines[i].speaker) { qIdx = i; break; }
+    if (/[?？]/.test(lines[i].ru) && lines[i + 1].speaker !== lines[i].speaker) { qIdx = i; break; }
   }
-  const qLine = lines[qIdx];
-  const aLine = lines[qIdx + 1] ?? lines[lines.length - 1];
+  if (qIdx < 0) {
+    for (let i = 0; i < lines.length - 1; i++) {
+      if (/[?？]/.test(lines[i].zh) && lines[i + 1].speaker !== lines[i].speaker) { qIdx = i; break; }
+    }
+  }
+  const qLine = qIdx >= 0 ? lines[qIdx] : lines[0];
+  const aLine = qIdx >= 0 ? lines[Math.min(qIdx + 1, lines.length - 1)] : lines[lines.length - 1];
   const correctRu = aLine.ru;
   const pool = [...new Set(rus.filter((r) => r !== correctRu))];
-  const distract = pickN(pool, 2, seed + "comp");
-  while (distract.length < 2) distract.push(["Хорошо.", "Спасибо.", "Нет."][distract.length % 3]);
-  const opts = [correctRu, distract[0], distract[1]];
-  const order = hash(seed + "comp-ord") % 3;
+  const distract = pickN(pool, 2, seed + "detail");
+  for (const f of OTHER_RU) {
+    if (distract.length >= 2) break;
+    if (f !== correctRu && !distract.includes(f)) distract.push(f);
+  }
+  const opts = [correctRu, distract[0], distract[1]] as [string, string, string];
+  const order = hash(seed + "detail-ord") % 3;
+  const rotated = rotate(opts, order) as [string, string, string];
   return [{
-    q_ru: `Что отвечает ${aLine.speaker === "А" ? "А" : "Б"} на «${qLine.ru.replace(/\?$/, "")}»?`,
-    options_ru: rotate(opts, order) as [string, string, string],
+    q_ru: `Что отвечает ${aLine.speaker === "А" ? "А" : "Б"} на «${(qIdx >= 0 ? qLine.ru : lines[0].ru).replace(/\?$/, "")}»?`,
+    options_ru: rotated,
     correct_index: (3 - order) % 3,
   }];
 }
 
-type Op = (t: string[]) => string[] | null;
-function swapPronoun(allowed: Set<string>): Op {
-  const map: Record<string, string[]> = {
-    "我": ["你", "他", "她"], "你": ["他", "我", "她"], "他": ["她", "你", "我"], "她": ["他", "你", "我"],
-    "我们": ["你们", "他们"], "你们": ["他们", "我们"], "他们": ["她们", "你们"], "她们": ["他们", "我们"],
-  };
-  return (t) => {
-    for (let i = 0; i < t.length; i++) {
-      for (const r of map[t[i]] ?? []) {
-        if (allowed.has(r) && r !== t[i]) { const c = [...t]; c[i] = r; return c; }
-      }
+const VERBS_NEG = ["是", "喜欢", "能", "会", "想", "要", "正在", "在", "爱", "穿", "吃", "喝", "看", "听", "说", "写", "买", "卖", "住", "开", "坐", "来", "去", "到", "唱", "玩", "工作", "学习", "上班", "休息", "给", "知道", "做", "叫"];
+const ADJ_NEG = ["大", "小", "新", "冷", "热", "便宜", "贵", "漂亮", "好看", "好吃", "好听", "好玩儿", "忙", "高兴", "好"];
+
+function transformTokens(tokens: string[], allowed: Set<string>): { tokens: string[]; kindLabel: string } | null {
+  const has = (t: string) => tokens.includes(t);
+  if (has("有") && allowed.has("没有")) return { tokens: tokens.map((t) => (t === "有" ? "没有" : t)), kindLabel: "отрицание" };
+  if (has("没有") && allowed.has("有")) return { tokens: tokens.map((t) => (t === "没有" ? "有" : t)), kindLabel: "утверждение" };
+  if (has("是") && allowed.has("不")) {
+    const i = tokens.indexOf("是"); const c = [...tokens]; c.splice(i, 0, "不");
+    return { tokens: c, kindLabel: "отрицание" };
+  }
+  if (has("正在") && allowed.has("没有")) {
+    return { tokens: tokens.map((t) => (t === "正在" ? "没有" : t)), kindLabel: "отрицание" };
+  }
+  const last = tokens[tokens.length - 1];
+  if (has("了") && allowed.has("吗") && !["吗", "呢", "吧"].includes(last)) {
+    return { tokens: [...tokens, "吗"], kindLabel: "вопрос" };
+  }
+  const hasSubject = tokens.some((t) => ["我", "你", "他", "她", "我们", "你们", "他们", "她们"].includes(t));
+  if (!hasSubject && allowed.has("吗") && !["吗", "呢", "吧"].includes(last) && !tokens.some((t) => QWORDS.has(t))) {
+    return { tokens: [...tokens, "吗"], kindLabel: "вопрос" };
+  }
+  for (const v of VERBS_NEG) {
+    if (has(v) && allowed.has("不")) {
+      const i = tokens.indexOf(v);
+      if (tokens[i - 1] !== "不") { const c = [...tokens]; c.splice(i, 0, "不"); return { tokens: c, kindLabel: "отрицание" }; }
     }
-    return null;
-  };
-}
-function swapPolarity(allowed: Set<string>): Op {
-  return (t) => {
-    const iNo = t.indexOf("没有");
-    if (iNo >= 0 && allowed.has("有")) { const c = [...t]; c[iNo] = "有"; return c; }
-    const iYou = t.indexOf("有");
-    if (iYou >= 0 && allowed.has("没有")) { const c = [...t]; c[iYou] = "没有"; return c; }
-    const iBu = t.indexOf("不");
-    if (iBu >= 0) { const c = t.filter((_, x) => x !== iBu); return c.length ? c : null; }
-    const verbs = ["是", "喜欢", "要", "能", "会", "想", "在", "太"];
-    if (allowed.has("不")) {
-      for (let i = 0; i < t.length; i++) if (verbs.includes(t[i])) { const c = [...t]; c.splice(i, 0, "不"); return c; }
+  }
+  for (const a of ADJ_NEG) {
+    if (has(a) && allowed.has("不")) {
+      const i = tokens.indexOf(a);
+      if (tokens[i - 1] === "很") { const c = [...tokens]; c[i - 1] = "不"; return { tokens: c, kindLabel: "отрицание" }; }
+      if (tokens[i - 1] !== "不") { const c = [...tokens]; c.splice(i, 0, "不"); return { tokens: c, kindLabel: "отрицание" }; }
     }
-    return null;
-  };
-}
-function toggleParticle(allowed: Set<string>, p: "吗" | "吧" | "呢"): Op {
-  return (t) => {
-    const idx = t.indexOf(p);
-    if (idx >= 0) { const c = t.filter((_, x) => x !== idx); return c.length >= 2 ? c : null; }
-    if (!allowed.has(p)) return null;
-    if (t.some((x) => ["什么", "谁", "哪", "哪里", "哪儿", "多少", "怎么", "怎么样", "几"].includes(x))) return null;
-    return [...t, p];
-  };
-}
-function swapNumber(allowed: Set<string>): Op {
-  const map: Record<string, string[]> = {
-    "一": ["二", "三"], "二": ["两", "三"], "两": ["三", "二"], "三": ["四", "五"], "四": ["五", "六"],
-    "五": ["六", "七"], "六": ["七", "八"], "七": ["八", "九"], "八": ["九", "十"], "十": ["九", "八"],
-  };
-  return (t) => {
-    for (let i = 0; i < t.length; i++) {
-      for (const r of map[t[i]] ?? []) {
-        if (allowed.has(r)) { const c = [...t]; c[i] = r; return c; }
-      }
+  }
+  if (["吗", "呢", "吧"].includes(last)) {
+    const c = tokens.slice(0, -1);
+    if (c.length >= 1) return { tokens: c, kindLabel: "утверждение" };
+  }
+  const QW = ["什么", "谁", "哪", "哪里", "哪儿", "多少", "怎么", "怎么样", "几", "哪个", "哪些"];
+  const qIdx = tokens.findIndex((t) => QW.includes(t));
+  if (qIdx >= 0) {
+    const replacements = ["好", "人", "中国", "家", "有"];
+    for (const r of replacements) {
+      if (!allowed.has(r) || tokens.includes(r)) continue;
+      const c = [...tokens]; c[qIdx] = r;
+      if (tokenizeZh(c.join(""), allowed)) return { tokens: c, kindLabel: "утверждение" };
     }
-    return null;
-  };
-}
-function swapOwnWord(allowed: Set<string>, own: string[]): Op {
-  return (t) => {
-    for (let i = 0; i < t.length; i++) {
-      if (!own.includes(t[i])) continue;
-      for (const r of own) {
-        if (r !== t[i] && allowed.has(r) && !t.includes(r)) { const c = [...t]; c[i] = r; return c; }
-      }
-    }
-    return null;
-  };
+  }
+  if (allowed.has("吗") && !["吗", "呢", "吧"].includes(last) && qIdx < 0 && !tokens.some((t) => QW.includes(t))) {
+    return { tokens: [...tokens, "吗"], kindLabel: "вопрос" };
+  }
+  return null;
 }
 
 export function slotDiff(a: string[], b: string[]): number {
-  // edits: replace/insert/delete одного токена = 1 изменение слота; вычисляем Левенштейном по токенам.
   const m = a.length, n = b.length;
   const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
   for (let j = 0; j <= n; j++) d[0][j] = j;
@@ -197,107 +189,96 @@ export function slotDiff(a: string[], b: string[]): number {
   return d[m][n];
 }
 
-function buildDrill(m: { id: string; grammar: G[]; words: W[] }, answer: string[], allowed: Set<string>, ownAllowed: Set<string>, rule: G): DrillStep[] {
-  const own = [...ownAllowed];
-  const ops: Op[] = [
-    swapPronoun(allowed), swapPolarity(allowed), toggleParticle(allowed, "吗"), toggleParticle(allowed, "吧"),
-    toggleParticle(allowed, "呢"), swapNumber(allowed), swapOwnWord(allowed, own),
-  ];
-  const steps: string[][] = [answer];
-  for (const op of ops) {
-    if (steps.length >= 3) break;
-    const cur = steps[steps.length - 1];
-    const nxt = op(cur);
-    if (!nxt) continue;
-    if (nxt.join("") === cur.join("")) continue;
-    if (slotDiff(cur, nxt) !== 1) continue;
-    if (steps.some((s) => s.join("") === nxt.join(""))) continue;
-    if (!nxt.every((t) => allowed.has(t) || ownAllowed.has(t))) continue;
-    steps.push(nxt);
-  }
-  // добивка: если не хватило — мягкая замена последнего токена на известное слово
-  while (steps.length < 3) {
-    const cur = steps[steps.length - 1];
-    let added = false;
-    for (const w of [...own, ...allowed]) {
-      if (cur.includes(w)) continue;
-      const c = [...cur];
-      c[c.length - 1] = w;
-      if (slotDiff(cur, c) === 1 && !steps.some((s) => s.join("") === c.join(""))) { steps.push(c); added = true; break; }
+function interleaveStep(base: string[], microIdx: number, allowed: Set<string>, own: Set<string>): string[] | null {
+  const prev = microIdx > 0 ? MICRO[microIdx - 1] : null;
+  const prevWords = prev ? prev.words.filter((w) => allowed.has(w[0]) && !own.has(w[0])).map((w) => w[0]) : [];
+  const candidates: string[][] = [];
+  const trySub = (i: number, repl: string) => {
+    if (!repl || repl === base[i]) return;
+    const c = [...base]; c[i] = repl;
+    if (!c.every((t) => allowed.has(t))) return;
+    if (slotDiff(base, c) !== 1) return;
+    if (!tokenizeZh(c.join(""), allowed)) return;
+    candidates.push(c);
+  };
+  for (const pw of prevWords) {
+    for (let i = base.length - 1; i >= 0; i--) {
+      if (own.has(base[i]) && !["我", "你", "他", "她", "是", "不", "很", "的"].includes(base[i])) trySub(i, pw);
     }
-    if (!added) break;
   }
-  const prompts = ["Повтори модель", "Замени один слот", "Замени ещё один слот"];
-  return steps.map((s, i) => ({
-    prompt_ru: `${prompts[i] ?? "Замени слот"}: «${m.grammar[0].ru}»`,
-    tokens: s,
-    answer: s,
+  const pron: Record<string, string[]> = { "我": ["他", "她", "你"], "你": ["我", "他"], "他": ["她", "我"], "她": ["他", "我"], "我们": ["他们", "你们"] };
+  for (let i = 0; i < base.length; i++) for (const r of pron[base[i]] ?? []) if (allowed.has(r)) trySub(i, r);
+  const nums: Record<string, string> = { "一": "二", "二": "三", "两": "三", "三": "四", "五": "六", "七": "八" };
+  for (let i = 0; i < base.length; i++) if (nums[base[i]] && allowed.has(nums[base[i]])) trySub(i, nums[base[i]]);
+  return candidates[0] ?? null;
+}
+
+const DRILL_OVERRIDES: Record<string, { tokens: string[]; kind: "slot" | "transform" }[]> = {
+  L01c: [{ tokens: ["好", "吧"], kind: "slot" }, { tokens: ["好", "吗"], kind: "transform" }],
+  L03c: [{ tokens: ["我", "哪里", "人"], kind: "slot" }, { tokens: ["我", "是", "哪里", "人"], kind: "transform" }],
+  L06b: [{ tokens: ["你", "电话", "是", "多少"], kind: "slot" }, { tokens: ["我", "电话", "是", "多少"], kind: "transform" }],
+  L12c: [{ tokens: ["太", "好吃"], kind: "slot" }, { tokens: ["不", "太", "好吃"], kind: "transform" }],
+};
+
+function buildDrillV5(m: { id: string; grammar: G[]; words: W[] }, base: string[], common: Set<string>, rule: G): DrillStep[] {
+  const ov = DRILL_OVERRIDES[m.id];
+  if (ov) {
+    return ov.map((s, i) => ({
+      prompt_ru: s.kind === "slot" ? (i === 0 ? "Замени один слот (повторяем прошлое)" : "Замени один слот") : "Трансформация: утверждение → вопрос/отрицание",
+      tokens: s.tokens, answer: s.tokens, g: rule.id, kind: s.kind,
+    }));
+  }
+  const own = new Set(m.words.map((w) => w[0]));
+  const allowed = new Set(common);
+  for (const w of own) allowed.add(w);
+  const trySub = (): string[] | null => {
+    const pron: Record<string, string[]> = { "我": ["他", "她"], "你": ["我", "他"], "他": ["她", "我"], "她": ["他", "我"], "我们": ["他们"], "你们": ["他们"] };
+    const nums: Record<string, string[]> = { "一": ["二", "三"], "二": ["三", "两"], "两": ["三"], "三": ["四"], "五": ["六"], "七": ["八"] };
+    for (let i = 0; i < base.length; i++) {
+      for (const r of [...(pron[base[i]] ?? []), ...(nums[base[i]] ?? [])]) {
+        if (!allowed.has(r) || base.includes(r)) continue;
+        const c = [...base]; c[i] = r;
+        if (slotDiff(base, c) === 1 && tokenizeZh(c.join(""), allowed)) return c;
+      }
+    }
+    return null;
+  };
+  const steps: { tokens: string[]; kind: "slot" | "transform" }[] = [];
+  const sub = trySub();
+  let cur = base;
+  if (sub) { steps.push({ tokens: sub, kind: "slot" }); cur = sub; }
+  const tr = transformTokens(cur, allowed);
+  if (tr && slotDiff(cur, tr.tokens) === 1 && tr.tokens.join("") !== base.join("")) {
+    steps.push({ tokens: tr.tokens, kind: "transform" });
+  } else {
+    // пробуем трансформировать напрямую base (2 шага: base -> transform)
+    const tr2 = transformTokens(base, allowed);
+    if (tr2 && tr2.tokens.join("") !== base.join("")) {
+      steps.length = 0;
+      steps.push({ tokens: base, kind: "slot" });
+      steps.push({ tokens: tr2.tokens, kind: "transform" });
+    }
+  }
+  if (steps.length === 1) steps.unshift({ tokens: base, kind: "slot" });
+  return steps.slice(0, 3).map((s, i) => ({
+    prompt_ru: s.kind === "slot"
+      ? (i === 0 ? "Замени один слот (повторяем прошлое)" : "Замени один слот")
+      : "Трансформация: утверждение → вопрос/отрицание",
+    tokens: s.tokens,
+    answer: s.tokens,
     g: rule.id,
+    kind: s.kind,
   }));
 }
 
-function genWrongs(correct: string, tokens: string[], allowed: Set<string>, rule: G): string[] {
-  const cands: string[] = [];
-  const add = (t: string[] | null) => {
-    if (!t || t.length === 0) return;
-    const s = t.join("");
-    if (s === correct) return;
-    if (!t.every((x) => allowed.has(x))) return;
-    const dm = s.match(/([\u3400-\u9fff])\1/);
-    if (dm && !["妈", "爸", "谢", "哥", "弟", "姐", "妹"].includes(dm[1])) return;
-    if (!cands.includes(s)) cands.push(s);
-  };
-  if (tokens.length >= 2) {
-    const sw = [...tokens]; [sw[0], sw[1]] = [sw[1], sw[0]]; add(sw);
-    add([...tokens.slice(1), tokens[0]]);
-    add([tokens[tokens.length - 1], ...tokens.slice(0, -1)]);
-  }
-  const last = tokens[tokens.length - 1];
-  if (["吗", "吧", "呢"].includes(last)) {
-    add([last, ...tokens.slice(0, -1)]);
-    add([...tokens.slice(0, -1), runeParticle(last, allowed)]);
-  }
-  if (tokens.includes("有")) { const c = [...tokens]; c[c.indexOf("有")] = "没有"; add(c); }
-  if (tokens.includes("没有")) { const c = [...tokens]; c[c.indexOf("没有")] = "有"; add(c); }
-  if (tokens.includes("是") && allowed.has("不")) {
-    const c = [...tokens]; c.splice(c.indexOf("是"), 0, "不"); add(c);
-  }
-  if (tokens.includes("两") && allowed.has("二")) { const c = [...tokens]; c[c.indexOf("两")] = "二"; add(c); }
-  if (tokens.includes("二") && allowed.has("两")) { const c = [...tokens]; c[c.indexOf("二")] = "两"; add(c); }
-  // порядок слов: последний перед первым, перестановка хвоста
-  if (tokens.length >= 3) {
-    add([...tokens.slice(0, -2), tokens[tokens.length - 1], tokens[tokens.length - 2]]);
-    add([tokens[0], tokens[2], tokens[1], ...tokens.slice(3)]);
-  }
-  // добор: замена токена известным словом (ошибка выбора слова/порядка)
-  if (cands.length < 3) {
-    const otherTitles = new Set(MICRO.map((x) => x.title_zh));
-    const pool = [...allowed].filter((w) => !tokens.includes(w));
-    for (const w of pool) {
-      if (cands.length >= 3) break;
-      for (let i = tokens.length - 1; i >= 0 && cands.length < 3; i--) {
-        const c = [...tokens];
-        c[i] = w;
-        const joined = c.join("");
-        if (otherTitles.has(joined)) continue;
-        add(c);
-      }
-    }
-  }
-  return cands.slice(0, 3);
-}
-function runeParticle(p: string, allowed: Set<string>): string {
-  for (const x of ["吗", "呢", "吧"]) if (x !== p && allowed.has(x)) return x;
-  return p;
-}
-
+const QWORDS = new Set(["什么", "谁", "哪", "哪里", "哪儿", "多少", "怎么", "怎么样", "几", "哪个", "哪些"]);
 const VERB_TOKENS = new Set(["是", "喜欢", "要", "能", "会", "想", "在", "爱", "穿", "吃", "喝", "看", "听", "说", "写", "买", "卖", "住", "开", "坐", "来", "去", "到", "唱", "玩", "工作", "学习", "上班", "休息", "下雨", "下雪", "生病", "看病", "做饭", "给", "知道"]);
 const ADJ_TOKENS = new Set(["大", "小", "新", "冷", "热", "便宜", "贵", "漂亮", "好看", "好吃", "好听", "好玩儿", "忙", "高兴", "好"]);
+const NON_OBJECT = new Set(["一", "二", "两", "三", "四", "五", "六", "七", "八", "九", "十", "百", "千", "零", "半", "一半", "个", "口", "几", "岁", "分", "分钟", "小时", "点", "元", "块", "件", "本", "只", "第"]);
 
-function negVariant(title: string): string | null {
+export function negVariant(title: string): string | null {
   const toks = tokenizeZh(title);
   if (!toks) return null;
-  const QWORDS = new Set(["什么", "谁", "哪", "哪里", "哪儿", "多少", "怎么", "怎么样", "几", "哪个", "哪些"]);
   if (toks.some((t) => QWORDS.has(t))) return null;
   if (toks.includes("没有")) return toks.map((t) => (t === "没有" ? "有" : t)).join("");
   if (toks.includes("有")) return toks.map((t) => (t === "有" ? "没有" : t)).join("");
@@ -317,28 +298,27 @@ function negVariant(title: string): string | null {
       const hasLe = toks.includes("了");
       const base = toks.filter((t) => t !== "了" && t !== "呢");
       const idx = base.indexOf(toks[i]);
-      if (hasLe) {
-        const c = [...base];
-        c.splice(idx, 0, "没有");
-        return c.join("");
-      }
       const c = [...base];
-      c.splice(idx, 0, "不");
+      c.splice(idx, 0, hasLe ? "没有" : "不");
       return c.join("");
     }
   }
   return null;
 }
 
-export function isNegatableTitle(title: string): boolean {
-  return negVariant(title) !== null;
+function questionVariant(title: string): string | null {
+  const toks = tokenizeZh(title);
+  if (!toks) return null;
+  const last = toks[toks.length - 1];
+  if (["吗", "呢", "吧"].includes(last)) {
+    const c = toks.slice(0, -1);
+    return c.length >= 2 ? c.join("") : null;
+  }
+  if (toks.some((t) => QWORDS.has(t))) return null;
+  return title + "吗";
 }
 
-const NON_OBJECT = new Set(["一","二","两","三","四","五","六","七","八","九","十","百","千","零","半","一半","个","口","几","岁","分","分钟","小时","点","元","块","件","本","只","第"]);
-
-function buildSelf(m: { title_zh: string; title_ru: string; words: W[] }, allowed: Set<string>, rule: G, override?: LessonV4["self"]): SelfItem {
-  if (override) return override;
-  const a = m.title_zh;
+function buildAccepts(a: string, m: { words: W[] }, allowed: Set<string>): string[] {
   const accepts: string[] = [a];
   const add = (x: string | null | undefined) => {
     if (!x || x === a || accepts.includes(x)) return;
@@ -352,38 +332,145 @@ function buildSelf(m: { title_zh: string; title_ru: string; words: W[] }, allowe
       if (a.includes(w)) continue;
       add(a.replace(/有[^，。]*/, "有" + w));
       add("我没有" + w);
-      if (accepts.length >= 8) break;
+      if (accepts.length >= 6) break;
     }
   }
   if (toks.includes("也")) add(a.replace("也", ""));
   const nums = ["一", "二", "两", "三", "四", "五", "六", "七", "八", "九", "十"];
-  for (const t of toks) {
-    if (!nums.includes(t)) continue;
-    for (const n of nums) {
-      if (n !== t && allowed.has(n)) add(a.replace(t, n));
-      if (accepts.length >= 8) break;
-    }
-  }
-  if (/^我/.test(a)) {
-    for (const p of ["他", "她"]) if (allowed.has(p)) add(p + a.slice(1));
-  }
-  if (!/[吗呢吧]$/.test(a) && allowed.has("吗")) add(a + "吗");
+  for (const t of toks) if (nums.includes(t)) for (const n of nums) if (n !== t && allowed.has(n)) add(a.replace(t, n));
+  if (/^我/.test(a)) for (const p of ["他", "她"]) if (allowed.has(p)) add(p + a.slice(1));
+  if (!/[吗呢吧]$/.test(a) && allowed.has("吗") && !toks.some((t) => QWORDS.has(t))) add(a + "吗");
   if (a.endsWith("了")) add(a.slice(0, -1));
   if (accepts.length < 3 && a.startsWith("好")) add("好");
   if (accepts.length < 3 && allowed.has("谢谢")) add(a + "，谢谢");
   if (accepts.length < 3) add("好");
-  return {
-    q_ru: `Скажи о себе или о вымышленном герое: «${m.title_ru}».`,
-    q_zh: a,
-    a_zh: a,
-    a_ru: m.title_ru,
-    accepts: [...new Set(accepts)].slice(0, 8),
-  };
+  return [...new Set(accepts)].slice(0, 8);
 }
 
-const _cache = new Map<string, LessonV4>();
+function skeletonOf(a: string, m: { words: W[] }): string {
+  const toks = tokenizeZh(a) ?? [];
+  const own = new Set(m.words.map((w) => w[0]).filter((z) => !/particle|частиц|суффикс/.test(z) && z !== "没有" && !NON_OBJECT.has(z)));
+  let idx = -1;
+  for (let i = toks.length - 1; i >= 0; i--) if (own.has(toks[i])) { idx = i; break; }
+  if (idx < 0) for (let i = toks.length - 1; i >= 0; i--) if (!["吗", "呢", "吧", "的", "了"].includes(toks[i])) { idx = i; break; }
+  if (idx < 0) return "___";
+  return [...toks.slice(0, idx), "___", ...toks.slice(idx + 1)].join("");
+}
 
-export function lessonV4(microId: string): LessonV4 {
+const GOAL_ROLE: Record<Goal, { role: string; bot_zh: string; bot_ru: string; action: string }> = {
+  travel: { role: "портье в отеле", bot_zh: "你好！", bot_ru: "Здравствуйте!", action: "Скажи портье" },
+  work: { role: "коллега", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи коллеге" },
+  study: { role: "однокурсник", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи однокурснику" },
+  self: { role: "друг", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи другу" },
+};
+
+export interface SelfOverride { a_zh: string; a_ru: string; accepts: string[]; a2_zh?: string; a2_ru?: string }
+const SELF_OVERRIDES: Record<string, SelfOverride> = {
+  L01a: { a_zh: "你好，谢谢", a_ru: "Привет, спасибо", accepts: ["你好谢谢", "谢谢你", "你好", "谢谢"], a2_zh: "谢谢你", a2_ru: "Спасибо тебе" },
+  L01b: { a_zh: "你好吗", a_ru: "Как дела?", accepts: ["你好吗", "你，好吗", "你好"] },
+  L01c: { a_zh: "好吧", a_ru: "Ладно", accepts: ["好吧", "好吧，谢谢", "好", "你好"] },
+  L02c: { a_zh: "你叫什么名字", a_ru: "Как тебя зовут?", accepts: ["你叫什么名字", "你叫什么", "您叫什么名字", "你叫什么名字吗"] },
+  L03c: { a_zh: "你哪里人", a_ru: "Ты откуда?", accepts: ["你哪里人", "你是哪里人", "您哪里人", "你哪儿人"] },
+  L06b: { a_zh: "你的电话是多少", a_ru: "Какой у тебя номер телефона?", accepts: ["你的电话是多少", "你电话是多少", "您的电话是多少", "你的手机是多少"] },
+  L10b: { a_zh: "苹果怎么样", a_ru: "Как тебе яблоко?", accepts: ["苹果怎么样", "苹果好不好", "苹果呢", "水果怎么样"] },
+  L03b: { a_zh: "我的老师", a_ru: "Мой учитель", accepts: ["我的老师", "我的同学", "我的男朋友", "我的女朋友"] },
+  L04b: { a_zh: "我有家人", a_ru: "У меня есть семья", accepts: ["我有家人", "我没有家人", "我有爸爸", "我有妈妈", "我有哥哥", "我有妹妹"] },
+};
+
+function buildSelfV5(m: { id: string; title_zh: string; title_ru: string; words: W[] }, common: Set<string>): SelfV5 {
+  const allowed = new Set(common);
+  for (const w of m.words) allowed.add(w[0]);
+  const ov = SELF_OVERRIDES[m.id];
+  const a_zh = ov?.a_zh ?? m.title_zh;
+  const a_ru = ov?.a_ru ?? m.title_ru;
+  const accepts = ov ? [...new Set([...ov.accepts, ...buildAccepts(a_zh, m, allowed)])].slice(0, 8) : buildAccepts(a_zh, m, allowed);
+  const skeleton = skeletonOf(a_zh, m);
+  const neg = negVariant(a_zh);
+  const q = questionVariant(a_zh);
+  const altAcc = accepts.find((x) => x !== a_zh && x !== "好" && !/[吗呢吧]$/.test(x));
+  let a2 = a_zh;
+  let a2ru = a_ru;
+  let kind2: "neg" | "q" | "alt" = "alt";
+  if (neg && neg !== a_zh) { a2 = neg; a2ru = a_ru; kind2 = "neg"; }
+  else if (q && q !== a_zh) { a2 = q; a2ru = `${a_ru}?`; kind2 = "q"; }
+  else if (altAcc) { a2 = altAcc; a2ru = a_ru; kind2 = "alt"; }
+  else { a2 = a_zh + "吗"; a2ru = `${a_ru}?`; kind2 = "q"; }
+  if (ov?.a2_zh) { a2 = ov.a2_zh; a2ru = ov.a2_ru ?? a_ru; kind2 = "alt"; }
+  const a2_ru = a2ru;
+  const skeleton2 = skeletonOf(a2, m);
+  const accepts2 = buildAccepts(a2, m, allowed);
+  const turns = {} as Record<Goal, [RoleTurn, RoleTurn]>;
+  for (const g of GOALS) {
+    const r = GOAL_ROLE[g];
+    const why2 = kind2 === "neg" ? "А теперь скажи с отрицанием" : kind2 === "q" ? "Теперь задай вопрос" : "Скажи по-другому";
+    turns[g] = [
+      {
+        role: r.role, bot_zh: r.bot_zh, bot_ru: r.bot_ru,
+        prompt_ru: `${r.action}: «${a_ru}».`, skeleton, a_zh, a_ru, accepts,
+        recast_zh: `${a_zh}！`, recast_ru: `А, ${a_ru}!`,
+        react_zh: "好！谢谢！", react_ru: "Хорошо! Спасибо!",
+      },
+      {
+        role: r.role, bot_zh: "好。", bot_ru: "Хорошо.",
+        prompt_ru: `${why2}: «${a2_ru}».`, skeleton: skeleton2, a_zh: a2, a_ru: a2_ru, accepts: accepts2,
+        recast_zh: `${a2}！`, recast_ru: `А, ${a2_ru}!`,
+        react_zh: "很好！谢谢！", react_ru: "Отлично! Спасибо!",
+      },
+    ];
+  }
+  return { a_zh, a_ru, skeleton, accepts, turns };
+}
+
+function genWrongs(correct: string, tokens: string[], allowed: Set<string>, otherTitles: Set<string>): string[] {
+  const cands: string[] = [];
+  const add = (t: string[] | null) => {
+    if (!t || t.length === 0) return;
+    const s = t.join("");
+    if (s === correct) return;
+    if (!t.every((x) => allowed.has(x))) return;
+    const dm = s.match(/([\u3400-\u9fff])\1/);
+    if (dm && !["妈", "爸", "谢", "哥", "弟", "姐", "妹"].includes(dm[1])) return;
+    if (otherTitles.has(s)) return;
+    if (!cands.includes(s)) cands.push(s);
+  };
+  if (tokens.length >= 2) {
+    const sw = [...tokens]; [sw[0], sw[1]] = [sw[1], sw[0]]; add(sw);
+    add([...tokens.slice(1), tokens[0]]);
+    add([tokens[tokens.length - 1], ...tokens.slice(0, -1)]);
+  }
+  const last = tokens[tokens.length - 1];
+  if (["吗", "吧", "呢"].includes(last)) {
+    add([last, ...tokens.slice(0, -1)]);
+    for (const p of ["吗", "呢", "吧"]) if (p !== last && allowed.has(p)) add([...tokens.slice(0, -1), p]);
+  }
+  if (tokens.includes("有")) { const c = [...tokens]; c[c.indexOf("有")] = "没有"; add(c); }
+  if (tokens.includes("没有")) { const c = [...tokens]; c[c.indexOf("没有")] = "有"; add(c); }
+  if (tokens.includes("是") && allowed.has("不")) { const c = [...tokens]; c.splice(c.indexOf("是"), 0, "不"); add(c); }
+  if (tokens.includes("两") && allowed.has("二")) { const c = [...tokens]; c[c.indexOf("两")] = "二"; add(c); }
+  if (tokens.includes("二") && allowed.has("两")) { const c = [...tokens]; c[c.indexOf("二")] = "两"; add(c); }
+  if (tokens.length >= 3) {
+    add([...tokens.slice(0, -2), tokens[tokens.length - 1], tokens[tokens.length - 2]]);
+    add([tokens[0], tokens[2], tokens[1], ...tokens.slice(3)]);
+  }
+  if (cands.length < 3) {
+    const pool = [...allowed].filter((w) => !tokens.includes(w));
+    for (const w of pool) {
+      if (cands.length >= 3) break;
+      for (let i = tokens.length - 1; i >= 0 && cands.length < 3; i--) {
+        const c = [...tokens]; c[i] = w; add(c);
+      }
+    }
+  }
+  return cands.slice(0, 3);
+}
+
+const _cache = new Map<string, LessonV5>();
+
+export function lessonV4(microId: string): LessonV5 {
+  return lessonV5(microId);
+}
+
+export function lessonV5(microId: string): LessonV5 {
   const cached = _cache.get(microId);
   if (cached) return cached;
   const m = microById(microId);
@@ -394,62 +481,82 @@ export function lessonV4(microId: string): LessonV4 {
   const allowed = new Set(allowedUpTo(microId).words.map((w) => w.zh));
   const common = commonAllowed(microId);
   for (const [zh] of m.words) common.add(zh);
+  const otherTitles = new Set(MICRO.filter((x) => x.id !== microId).map((x) => x.title_zh));
 
   const goals = {} as Record<Goal, GoalContent>;
   for (const goal of GOALS) {
-    const lines0 = pairOrder(data.base, goal);
-    const lines: DialogueLine[] = lines0.map((l) => ({ speaker: l.s, zh: l.zh, py: autoPy(l.zh), ru: l.ru }));
+    const gd = data.goals[goal];
+    const lines: DialogueLine[] = gd.dialogue.map((l: Line) => ({ speaker: l.s, zh: l.zh, py: autoPy(l.zh), ru: l.ru }));
     const joined = lines.map((l) => l.zh).join("");
     const anchorsWords: Record<string, string> = {};
-    for (const [zh] of m.words) {
-      const line = lines.find((l) => l.zh.includes(zh))?.zh ?? "";
-      anchorsWords[zh] = line;
-    }
+    for (const [zh] of m.words) anchorsWords[zh] = lines.find((l) => l.zh.includes(zh))?.zh ?? "";
     const ruleLine = lines.find((l) => l.zh.includes(m.title_zh))?.zh
       ?? lines.find((l) => l.zh.includes(rule.zh))?.zh ?? joined;
     goals[goal] = {
-      situation: `${SIT_PREFIX[goal]} ${data.situation}`,
+      situation: gd.situation,
       dialogue: lines,
-      comprehension: data.comp ? [...data.comp] : makeComprehension(lines, microId + goal),
+      gist: { ...gd.gist, options_ru: [...gd.gist.options_ru] as [string, string, string] },
+      comprehension: makeDetailComprehension(lines, microId + goal),
       anchors: { rule: ruleLine, words: anchorsWords },
     };
   }
 
-  const firstGoalLines = goals.self.dialogue;
   const titleTokens = tokenizeZh(m.title_zh) ?? [m.title_zh];
   const builder = { prompt_ru: `Собери: «${m.title_ru}»`, tokens: titleTokens, answer: titleTokens, g: rule.id };
-  const drill = data.drill && data.drill.length === 3
-    ? data.drill
-    : buildDrill(m, titleTokens, common, new Set(m.words.map((w) => w[0])), rule);
-  const self = buildSelf(m, common, rule, data.self);
-  const wrong = genWrongs(m.title_zh, titleTokens, common, rule);
-  const grammarEx: GrammarEx = { id: rule.id, correct: m.title_zh, wrong };
+  const drill = buildDrillV5(m, titleTokens, common, rule);
+  const self = buildSelfV5(m, common);
+
+  const noticeOrder = hash(microId + "notice") % 3;
+  const noticeRot = rotate([...data.notice], noticeOrder);
+  const noticing: NoticingQ = {
+    q_ru: "Посмотри на примеры из диалога. Какая формулировка правила верна?",
+    options_ru: noticeRot as [string, string, string],
+    correct_index: (3 - noticeOrder) % 3,
+  };
+
+  const siData: SiData = data.si;
+  const si: SiV5 = {
+    stimulus_zh: siData.stimulus_zh,
+    stimulus_py: autoPy(siData.stimulus_zh),
+    audio_ref: keyOfA(siData.stimulus_zh),
+    options_ru: [...siData.options_ru] as [string, string, string],
+    correct_index: siData.correct_index,
+    target_form: siData.target_form,
+  };
+
+  const selfLines = goals.self.dialogue;
+  let exCorrect = m.title_zh;
+  const alt = selfLines.find((l) => l.zh !== m.title_zh && l.zh.includes(rule.zh) && tokenizeZh(l.zh, common))
+    ?? selfLines.find((l) => l.zh !== m.title_zh && tokenizeZh(l.zh, common));
+  if (alt) exCorrect = alt.zh;
+  let exTokens = tokenizeZh(exCorrect, common) ?? titleTokens;
+  let wrong = genWrongs(exCorrect, exTokens, common, otherTitles);
+  if (wrong.length < 3) {
+    exCorrect = m.title_zh; exTokens = titleTokens;
+    wrong = genWrongs(exCorrect, exTokens, common, otherTitles);
+  }
+  const grammarEx: GrammarEx = { id: rule.id, correct: exCorrect, wrong };
+
   const wordAnchor = goals.self.anchors.words;
-  const res: LessonV4 = {
-    id: m.id,
-    parent: m.parent,
-    title_zh: m.title_zh,
-    title_ru: m.title_ru,
-    focus: m.focus,
-    words: m.words.map(([zh, py, ru]) => ({ zh, py, ru, anchor: wordAnchor[zh] ?? "" })),
-    grammar: rule,
-    ruleAnchor: goals.self.anchors.rule,
-    goals,
-    builder,
-    drill,
-    self,
-    grammarEx,
+  const words: WordV5[] = m.words.map(([zh, py, ru]) => ({
+    zh, py, ru, anchor: wordAnchor[zh] ?? "",
+    components: [...zh].filter((c) => /[\u3400-\u9fff]/.test(c)).map((ch) => ({ ch, hint: charHint(ch), real: hasComponents(ch) })),
+  }));
+
+  const res: LessonV5 = {
+    id: m.id, parent: m.parent, title_zh: m.title_zh, title_ru: m.title_ru, focus: m.focus,
+    words, grammar: rule, ruleAnchor: goals.self.anchors.rule, goals, noticing, builder, si, drill, self, grammarEx,
     summary: m.title_ru,
   };
   _cache.set(microId, res);
   return res;
 }
 
-// Совместимость для старых импортов (bot/homework/validate):
 export const GRAMMAR_EX: Record<string, GrammarEx> = {};
 for (const m of MICRO) {
-  try { const v = lessonV4(m.id); GRAMMAR_EX[v.grammar.id] = v.grammarEx; } catch { /* ignore */ }
+  try { const v = lessonV5(m.id); GRAMMAR_EX[v.grammar.id] = v.grammarEx; } catch { /* content ещё не собран */ }
 }
+
 export { GOALS };
 export type { Goal };
 export const LESSON_DATA = CONTENT;

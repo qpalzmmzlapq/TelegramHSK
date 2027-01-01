@@ -2,12 +2,10 @@
 import { db, nowIso, todayIso } from "./db.js";
 import { MICRO, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo } from "./data/bot/curriculum.js";
 import { lessonOrder, GOAL_ORDER, GOAL_LABEL } from "./order.js";
-import { setOrderFn } from "./content.js";
-
-setOrderFn(lessonOrder);
 
 export type State =
-  | "ONBOARD_LEVEL" | "ONBOARD_GOAL" | "PLACEMENT" | "ZERO_MODULE"
+  | "ONBOARD_FREE" | "ONBOARD_LEVEL" | "ONBOARD_GOAL" | "PLACEMENT" | "ZERO_MODULE" | "ZERO_SOFT"
+  | "ADAPTIVE_TEST" | "REMEDIAL"
   | "WARMUP" | "TEXT" | "WORDS" | "NOTES" | "DRILL" | "SELF" | "SUMMARY"
   | "SRS_FREE" | "PROGRESS";
 
@@ -36,6 +34,10 @@ export interface UserRow {
   layout_shown: number;
   plan_date: string | null;
   last_reminder_date: string | null;
+  plan_json: string | null;
+  profile_json: string | null;
+  placement_json: string | null;
+  assumed_ready: number;
 }
 
 export { lessonOrder, GOAL_ORDER, GOAL_LABEL };
@@ -90,6 +92,15 @@ export function uncompleteMicro(tgId: number, microId: string): void {
 }
 
 export function firstIncomplete(tgId: number, goal: string): string | undefined {
+  const u = getUser(tgId);
+  try {
+    if (u?.plan_json) {
+      const p = JSON.parse(u.plan_json) as { order?: string[]; plan?: { micro_id: string }[] };
+      const ord = p.order ?? p.plan?.map((x) => x.micro_id) ?? [];
+      const next = ord.find((id) => !isCompleted(tgId, id));
+      if (next) return next;
+    }
+  } catch { /* fallback */ }
   return lessonOrder(goal).find((id) => !isCompleted(tgId, id));
 }
 

@@ -1,53 +1,45 @@
-# MIGRATION — схема БД v4 и переразбиение 71 → 49 микроуроков
+# MIGRATION — схема БД v5 и переразбиение 71 → 49 → 48 микроуроков
 
-## Схема
+## v5 (актуальная)
 
-`PRAGMA user_version` = 4. Миграция выполняется при старте (`src/db.ts`),
-идемпотентно: `CREATE TABLE IF NOT EXISTS`, затем `ALTER TABLE ADD COLUMN`
-для недостающих полей.
+`PRAGMA user_version = 5`. Миграция выполняется при старте (`src/db.ts`),
+идемпотентно: `CREATE TABLE IF NOT EXISTS`, затем `ALTER TABLE ADD COLUMN`.
 
-Новые поля `users`: `picks TEXT DEFAULT '{}'`, `state_version INTEGER DEFAULT 0`,
-`streak INTEGER DEFAULT 0`, `last_active_date TEXT`, `reminders INTEGER DEFAULT 1`,
-`tz_offset INTEGER DEFAULT 3`, `tones_weak INTEGER DEFAULT 0`,
-`layout_shown INTEGER DEFAULT 0`, `plan_date TEXT`, `last_reminder_date TEXT`.
-Новое поле `srs_items.source TEXT DEFAULT 'lesson'` (`lesson` | `assumed`).
-Новая таблица `events(id, tg_id, name, ts)`.
-Полное пересоздание БД не потребовалось — прогресс тестировщика переносится
-маппингом ниже.
+Новые поля `users`: `plan_json TEXT`, `profile_json TEXT`,
+`placement_json TEXT`, `assumed_ready INTEGER DEFAULT 1`.
+Новые таблицы: `ai_cache(key PK, prompt_hash, response, created_at)`,
+`remedial_log(id PK, tg_id, rule_id, ts)`.
 
-## Маппинг completed (старые 71 → новые 49)
+Миграция v4→v5:
+- `progress.micro_id = 'L15b'` → `'L15a'` (уроки объединены: L15a = правило 也,
+  和 — сжатая заметка; 48 микроуроков);
+- `users.micro_id = 'L15b'` → `'L15a'`;
+- `srs_items` grammar `g15a1` → `g15b1`;
+- `users.assumed_ready` добавляется со значением по умолчанию 1; для
+  пользователей, прошедших placement, бот выставляет 0 при засеве `assumed`
+  (assumed-элементы не проверяются на первом уроке и до первого нового урока).
 
-Многие старые уроки без правила распределились по нескольким новым
-(many-to-many): при миграции одна строка `progress` может превратиться в
-несколько. Полная таблица — `src/migrate.ts` (`OLD_TO_NEW`). Примеры:
+Полное пересоздание БД не требуется: прогресс, SRS и `answers_log` сохраняются.
 
-| старый | новый |
-|---|---|
-| L01a | L01a |
-| L01b (对不起/没关系/没事) | L01b |
-| L01c (再见/请/请问/喂) | L01c |
-| L01d (吗 + 吧) | L01b + L01c |
-| L02b (他们/她们/它们/你们/大家) | L02a |
-| L02d (认识/高兴/很/也) | L02b |
-| L03b (老师/学生/同学/朋友) | L03a + L03b |
-| L04c (妹妹/儿子/女儿/孩子/小朋友) | L04b + L04e |
-| L04f (九/十/百/千/半) | L04d + L04e |
-| L09d (上课/下课/书/读书/读) | L09a + L09b |
-| L10d (这个/那个/哪个/这些/那些) | L10c + L10d |
-| L13e (包子/饺子/鸡蛋/菜) | L13b + L13c |
-| … | см. `src/migrate.ts` |
+## v4 (история)
 
-`users.micro_id` переводится по первому элементу маппинга. Старые `state`
-(`HOOK`, `PATTERN`, `DIALOGUE`, `THEORY`, `LISTENING`, `PRACTICE`, `HOMEWORK`)
-бот безопасно переводит на `WARMUP` текущего урока (или первого
-незавершённого) при `/start` или `/today`; `completed` не теряется.
+`user_version = 4`: поля `users` (`picks`, `state_version`, `streak`,
+`last_active_date`, `reminders`, `tz_offset`, `tones_weak`, `layout_shown`,
+`plan_date`, `last_reminder_date`), `srs_items.source`, `events`; маппинг
+71→49 (`src/migrate.ts`, many-to-many).
 
 ## Переразбиение curriculum
 
-- 49 микроуроков, 15 тем, ровно 1 правило на микроурок.
-- `L01d` (2 правила) разделён: `g01b1 吗` → L01b, `g01b2 吧` → L01c.
-- Добавлены правила: `g02b2` 很 (L02b), `g04b3` 两 (L04e), `g08c1` 这边/那边
-  (L08c), `g10c1` указатели (L10d).
-- `GOAL_ORDER.study` уточнён: `[5,6,7,8,9,11,10,12,13,14,15]` — чтобы
-  `在`/`里` (тема 8) шли раньше темы 9.
-- Все 301 слово распределены по микроурокам темы, ≤8 контентных слов на микро.
+- Было 71 микроурок → 49 (v4) → **48 (v5)**: 15 тем, 301 слово, ровно 1 правило
+  на микроурок.
+- `L01d` разделён: `吗` → L01b, `吧` → L01c (в v5 `吗` перенесён в L01a для
+  drill-трансформации первого урока; L01b учит 不/对不起/没关系/没事/认识).
+- Добавлены правила: `g02b2` 很, `g04b3` 两, `g08c1` 这边/那边, `g10c1`
+  указатели.
+- `L15a`/`L15b` объединены в `L15a` (правило `g15b1` 也, 和 — сжатая заметка).
+- Слова ребалансированы до 5–8 контентных слов на микроурок (переносы: 您→L01c,
+  认识→L01b, 同学/女士→L03c, 口/几→L04a, 天→L12b, 中午→L07b, 外边→L12a,
+  牛奶/面包/包子/菜/饺子/早饭→L14, 水果/东西→L15a и др.).
+- `GOAL_ORDER.study` = `[5,6,7,8,9,11,10,12,13,14,15]` (чтобы `在`/`里` шли
+  раньше темы 9); порядок тем для пользователя задаёт персональный план
+  (`users.plan_json`), fallback — `lessonOrder(goal)`.

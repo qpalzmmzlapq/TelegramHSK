@@ -58,3 +58,9 @@ const ai = events.filter((e) => e.name.startsWith("ai_self_verdict")).reduce((m,
 if (Object.keys(ai).length) console.log("AI_SELF вердикты:", ai);
 const rem = events.filter((e) => e.name === "reminder_sent").length;
 console.log(`Напоминаний отправлено: ${rem}`);
+const onb = events.filter((e) => e.name.startsWith("onboarding_path")).reduce((m, e) => { m[e.name] = (m[e.name] ?? 0) + 1; return m; }, {} as Record<string, number>);
+if (Object.keys(onb).length) console.log("Онбординг (пути):", onb);
+const fails = events.filter((e) => e.name === "ai_fallback").length;
+console.log(`AI fallback: ${fails}`);
+const remd = events.filter((e) => e.name === "remedial_inserted").length;
+console.log(`Адаптивная ремедиация вставлена: ${remd}`);

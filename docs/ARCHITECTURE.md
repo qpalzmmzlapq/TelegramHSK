@@ -1,80 +1,78 @@
-# Архитектура бота (grammY, TypeScript, Node 26)
+# Архитектура бота (grammY, TypeScript, Node 26) — flow v5+v6
 
 ## Стек
-grammY (long polling), встроенный `node:sqlite` (DatabaseSync), dotenv, tsx,
-pinyin-pro. Веба/React нет. Прокси между ботом и GigaChat нет.
+grammY (long polling), `node:sqlite` (DatabaseSync), dotenv, tsx, pinyin-pro;
+аудио — edge-tts (python, предзапись), ffmpeg/ffprobe; ИИ — GigaChat (`src/ai.ts`).
 
-## FSM (машина состояний в `users.state`, переживает рестарт)
-`ONBOARD_LEVEL → ONBOARD_GOAL → PLACEMENT | ZERO_MODULE → (урок)
-WARMUP → TEXT → WORDS → NOTES → DRILL → SELF → SUMMARY → следующий урок`;
-вне урока: `SRS_FREE`, `PROGRESS`.
-Свободный текст принимается ТОЛЬКО в SELF. Legacy-состояния
-(`HOOK/PATTERN/DIALOGUE/THEORY/LISTENING/PRACTICE/HOMEWORK`) безопасно
-переводятся на `WARMUP` текущего/первого незавершённого урока
-(`LEGACY_LESSON_STATES`), `completed` сохраняется.
+## FSM (`users.state`, переживает рестарт)
+`ONBOARD_FREE → (ADAPTIVE_TEST | ZERO_SOFT) → WARMUP → TEXT(staged) → WORDS →
+NOTES(noticing+builder+si) → DRILL → SELF(ролевая 2 хода) → SUMMARY → следующий
+урок плана`; вне урока: `SRS_FREE`, `REMEDIAL`, `PROGRESS`, fallback
+`ONBOARD_GOAL → ONBOARD_LEVEL`; `/tones` использует `ZERO_MODULE`.
+Legacy-состояния (`HOOK/PATTERN/DIALOGUE/THEORY/LISTENING/PRACTICE/HOMEWORK`)
+→ WARMUP текущего/первого незавершённого урока, `completed` сохраняется.
 
-## Поток урока (v4)
-- **WARMUP** (SRS-first): P1 самый просроченный неархивный due-элемент (любой
-  урок, `ORDER BY due_at ASC`), P2 прошлый микроурок, P3 zero-тон; рендер
-  RU→ZH/builder при `interval≥4`, иначе узнавание/MCQ; `source="assumed"` +
-  ошибка → снять `completed` с микроурока.
-- **TEXT**: ситуация + диалог цели (4–6 реплик, 2 голоса, hanzi+pinyin+ru,
-  слова жирным) + один трек «▶️ Весь диалог» (паузы 400 мс, caption полного
-  текста). Кнопки `🔁 Ещё раз` и `✅ Прослушал(а) — к вопросам`; comprehension
-  (1–2 вопроса, 3 варианта) — только после нажатия.
-- **WORDS**: слова с якорями «В диалоге: …», аудио по кнопке `🔊 слово`;
-  матчинг ≤3 контентных слов (4 варианта).
-- **NOTES**: ровно 1 правило (якорь → формула → объяснение ≤3 предложений),
-  builder (title_zh, picks в `users.picks`), ≤1 MCQ (4 варианта).
-- **DRILL**: 3 шага подстановочной цепочки (1 слот за шаг).
-- **SELF**: лестница L1–L6 (`src/selfcheck.ts`), ИИ опционален (`AI_SELF=1`).
-- **SUMMARY**: can-do + streak + «слова вернутся завтра» + тизер; all_done.
+## Онбординг и план
+- `src/onboarding.ts`: свободный текст → `parseProfile` (GigaChat 20с, retry,
+  строгий JSON, `ai_cache`) → `claimed_level=0` (без теста, `ZERO_SOFT`) или
+  `ADAPTIVE_TEST` из `placement_bank.ts` (48 заданий, адаптация ±1, кэш в
+  `users.placement_json`) → `provenMicros` → `completed` + `seedAssumed` +
+  `users.assumed_ready=0` → `buildPlan` (ИИ + проверка горизонта
+  `planRespectsHorizon`; fallback — `lessonOrder(goal)`), `users.plan_json`.
+- `/plan [текст]` — показать/перестроить; `/plan` без аргумента — показать.
+
+## Поток урока
+- **WARMUP**: SRS-first (P1 самый просроченный неархивный due; P2 прошлый урок
+  плана; P3 лёгкий тон-превью без провала); assumed — только при
+  `assumed_ready=1` (со 2-го урока/после нового), мягкая формулировка; без
+  формул-метаязыка.
+- **TEXT**: `s1` — ситуация + аудио без текста + кнопки «✅ Прослушал» /
+  «🔁 Ещё раз» / «🙈 Показать текст сразу»; `gq` — gist (3 варианта);
+  `s2` — текст построчно + аудио с полным caption + кнопка «К деталям»;
+  `dq` — detail-вопрос (ответ из ru-строк).
+- **WORDS**: якоря, 🔊 по кнопке, 🧩 компоненты (CHISE IDS), интерактив ≤2
+  (`wordTasks`: форматы zh_ru / ru_zh / audio_zh / odd, ротация по id урока).
+- **NOTES**: noticing (3 формулировки) → builder (picks в `users.picks`) → SI
+  (`renderSi`: стимул + аудио + 3 смысла) → DRILL.
+- **DRILL**: 2 шага (slot → transform), interleaving, финал ≠ builder.
+- **SELF**: 2 хода (`self.turns[goal]`), скелет `我有___`, лестница L1–L6
+  (`src/selfcheck.ts`, `ai.ts` 4с advisory), recast при ошибке, мягкий SRS
+  главного правила.
+- **SUMMARY**: can-do + streak + «завтра» + тизер по плану; `assumed_ready=1`.
+- **REMEDIAL**: ≥3 ошибки по grammar ref за 7 дней → review (noticing → si →
+  drill), `remedial_log`, событие `remedial_inserted`.
 
 ## Контент и валидатор
-- `src/data/bot/curriculum.ts` — 49 микроуроков (15 тем, 301 слово), 1 правило.
-- `src/data/bot/lessons_content.ts` — базовые диалоги/ситуации + авторские
-  overrides; `src/content.ts` материализует `LessonV4` (4 цели: situation,
-  dialogue, comprehension, anchors; слова, правило, builder, drill, self,
-  grammarEx, summary). Пиньинь — pinyin-pro.
-- `src/options.ts` — 4 варианта ответа, дистракторы, матчинг слов.
-- `scripts/validate.ts` — проверки 5.1–5.19 по всем урокам × 4 целям + аудио.
+- `src/data/bot/curriculum.ts` — 48 микроуроков (15 тем, 301 слово),
+  1 правило, слова 5–8 контентных на микро.
+- `src/data/bot/goals/batch*.json` → `scripts/build_content.ts` →
+  `src/data/bot/lessons_content.ts` (4 цели: situation, dialogue, gist; si;
+  notice).
+- `src/content.ts` — `lessonV5()`: py через pinyin-pro, detail-вопросы, якоря,
+  компоненты (`components.ts`), noticing, builder, si, drill (overrides),
+  SELF-ролевая (accepts/recast), grammarEx.
+- `src/options.ts` — 4 варианта, дистракторы, `wordTasks`.
+- `scripts/validate.ts` — 7.1–7.19 по всем урокам × 4 целям + банк + аудио.
 
-## Кнопки, версии, очередь
-- callback_data = `<payload>#<state_version>`; несовпадение версии → мягкий
-  отказ без рендера.
-- Все действия/отправки — через per-user очередь (`enqueue`, mutex), троттлинг
-  ≤20 msg/s; `Promise.all` для пользовательских отправок не используется.
-- `editQ` редактирует сообщение-вопрос; ошибка «message is not modified» тихо,
-  прочая — fallback на новое сообщение.
+## Кнопки/очередь/аудио
+- callback = `<payload>#<state_version>`, несовпадение → мягкий отказ.
+- per-user очередь (`enqueue`), троттлинг ≤20 msg/s, без `Promise.all`.
+- `scripts/tts.ts` + `scripts/edge_batch.py`: edge-tts A=`zh-CN-XiaoxiaoNeural`,
+  B=`zh-CN-YunxiNeural`, rate −10%, паузы 200 мс; целые диалоги (400 мс);
+  fallback youdao/google/baidu + pitch-shift для Б; манифест v3 (sha1, text,
+  voice, engine, duration_ms, kind, lesson, goal); ключи
+  `sha1("A\0"+text)`/`sha1("B\0"+text)`/`sha1("DLG\0"+id+"\0"+goal)`.
+- В рантайме только локальные файлы; `audio_cache` (file_id); аудио завершённых
+  шагов старше текущего удаляется (`audioByUser` + `stepKey`).
 
-## Таблицы (data/bot.db, user_version 4)
-- `users(tg_id PK, level_start, goal, state, micro_id, step, is_pro, hw_count,
-  hw_date, created_at, picks, state_version, streak, last_active_date,
-  reminders, tz_offset, tones_weak, layout_shown, plan_date, last_reminder_date)`
-- `progress(tg_id, micro_id, completed_at, PK(tg_id,micro_id))`
-- `srs_items(id PK, tg_id, kind[word|grammar], ref_id, due_at, interval_days,
-  streak, last_result, created_at, source[lesson|assumed], UNIQUE(tg_id,kind,ref_id))`
-- `answers_log(id PK, tg_id, micro_id, kind, ref_id, correct, created_at)`
-- `homework_checks(id PK, tg_id, micro_id, payload_json, created_at)`
-- `audio_cache(key PK, file_id, created_at)`
-- `events(id PK, tg_id, name, ts)`
-
-Миграция — `src/db.ts` (ALTER TABLE + маппинг прогресса `src/migrate.ts`).
-
-## Аудио
-- `scripts/tts.ts`: предзапись в `assets/audio/<key>.mp3` + `manifest.json`.
-  Голос А (google), Б (youdao); ключи `sha1(text)`, `sha1("B\0"+text)`,
-  `sha1("DLG\0"+lesson+"\0"+goal)`. Темп 0.85×, паузы 200 мс, целые диалоги
-  (паузы 400 мс). В рантайме — только локальные файлы; `audio_cache` хранит
-  `file_id`; нет файла → текстовый fallback + лог.
-- Уборка: аудио завершённых шагов старше текущего удаляется; аудио текущего шага
-  не трогается (`audioByUser` + `stepKey`).
-
-## Персона (docs/PERSONA.md)
-Тексты обвязки — `src/data/bot/copy.ts` (`vika()`/`pick()`, пулы ≥5 для
-warmup/summary). Кнопки навигации — `BTN`. LLM (`gigachat.ts`/`homework.ts`) —
-legacy-домашка и опциональный `AI_SELF` (advisory, таймаут 4с).
+## Таблицы (`data/bot.db`, `user_version 5`)
+`users` (+ `picks, state_version, streak, last_active_date, reminders,
+tz_offset, tones_weak, layout_shown, plan_date, last_reminder_date, plan_json,
+profile_json, placement_json, assumed_ready`), `progress`, `srs_items` (+
+`source`), `answers_log`, `homework_checks`, `audio_cache`, `events`,
+`ai_cache`, `remedial_log`.
 
 ## Инварианты
-Персона не меняет FSM/SRS/базу; закрытый словарь: только `allowedUpTo` для
-диалогов цели и пересечение горизонтов 4 целей для общих полей урока.
+Персона не меняет FSM/SRS/базу; закрытый словарь: диалог цели — `lessonOrder`
+prefix, общие поля — пересечение горизонтов 4 порядков + собственные слова;
+пиньинь/глоссы единые; SRS-математика неизменна.

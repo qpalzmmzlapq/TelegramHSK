@@ -35,3 +35,16 @@ export function planText(due: number, hasLesson: boolean): string {
   if (due > 0) parts.push(`${due} повторений`);
   return `Сегодня: ${parts.join(" + ") || "всё сделано"}.`;
 }
+
+/** Адаптивная ремедиация: grammar ref с ≥3 ошибками за 7 дней, не чаще 1 раза в 7 дней. */
+export function findRemedialRef(db: { prepare: (sql: string) => { get: (...args: unknown[]) => unknown } }, tg: number, nowIso: string): string | null {
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const row = db.prepare(`
+    SELECT ref_id, COUNT(*) AS n FROM answers_log
+    WHERE tg_id = ? AND kind = 'grammar' AND correct = 0 AND created_at >= ?
+      AND ref_id NOT IN (SELECT rule_id FROM remedial_log WHERE tg_id = ? AND ts >= ?)
+    GROUP BY ref_id HAVING n >= 3 ORDER BY n DESC, MAX(id) DESC LIMIT 1
+  `).get(tg, since, tg, since) as { ref_id: string } | undefined;
+  void nowIso;
+  return row?.ref_id ?? null;
+}
