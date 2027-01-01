@@ -11,7 +11,7 @@ import { wordFull, wordOptions, wordOptionsZh, grammarOptions, wordTasks, bonusW
 import { checkSelf } from "./selfcheck.js";
 import { BOT_PROFILE, BTN, vika } from "./data/bot/copy.js";
 import { packFor, type GoalPack } from "./data/bot/goal_packs.js";
-import { microById, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo, type W } from "./data/bot/curriculum.js";
+import { microById, WORD_INDEX, GRAMMAR_INDEX, selfKnown, type W } from "./data/bot/curriculum.js";
 import { TONE_PY, TONE_ZH } from "./data/bot/lessons_content.js";
 import { lessonV5, tokenizeZh, GOALS, GOAL_ROLE, GOAL_FRAME, type LessonV5, type Goal, type GoalContent, type RoleTurn } from "./content.js";
 import {
@@ -620,7 +620,7 @@ async function handleSelfSubmit(ctx: Context, u: UserRow, text: string): Promise
   const idx = (st === "rp1" ? 1 : 0) as 0 | 1;
   const { turn, v } = selfTurn(u, idx);
   const m = microById(u.micro_id!)!;
-  const known = new Set(allowedUpTo(m.id).words.map((w) => w.zh));
+  const known = selfKnown(m.id);
   const res = await checkSelf(text, { q_ru: turn.prompt_ru, q_zh: turn.skeleton, a_zh: turn.a_zh, a_ru: turn.a_ru, accepts: turn.accepts }, v.grammar, known, {
     enabled: AI_SELF_ON, credentials: process.env.GIGACHAT_CREDENTIALS, tgId: u.tg_id,
   });

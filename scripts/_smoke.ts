@@ -39,7 +39,7 @@ const { basicSelfCheck, checkSelf } = await import("../src/selfcheck.js");
 const { lessonV5, tokenizeZh, negVariant } = await import("../src/content.js");
 const { pickN } = await import("../src/ui.js");
 const { shouldRemind, isQuietHour, findRemedialRef } = await import("../src/retention.js");
-const { MICRO, allowedUpTo } = await import("../src/data/bot/curriculum.js");
+const { MICRO, selfKnown } = await import("../src/data/bot/curriculum.js");
 const { keyOfDialogue, keyOf, keyOfVoice } = await import("../src/audio.js");
 const onb = await import("../src/onboarding.js");
 const { PLACEMENT_BANK } = await import("../src/data/bot/placement_bank.js");
@@ -49,7 +49,7 @@ const { hasComponents } = await import("../src/data/bot/components.js");
 // 1. миграция v4→v5→v6
 {
   const ver = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
-  ok("migration: user_version=6", ver === 6);
+  ok("migration: user_version=7", ver === 7);
   ok("migration v5: L15b→L15a progress", fsm.isCompleted(1, "L15a") && !fsm.isCompleted(1, "L15b"));
   ok("migration v5: user micro L15b→L15a", fsm.getUser(1)!.micro_id === "L15a");
   const g = srs.getItem(db, 1, "grammar", "g15b1");
@@ -60,7 +60,7 @@ const { hasComponents } = await import("../src/data/bot/components.js");
   ok("migration v5: ai_cache + remedial_log", tables.has("ai_cache") && tables.has("remedial_log"));
   const pj = JSON.parse(fsm.getUser(1)!.plan_json!) as Record<string, unknown>;
   const ord = pj.order as string[];
-  ok("migration v6: plan_json → v7 канонический", pj.version === 7 && pj.source === "canonical" && ord.length === MICRO.length && ord[0] === "L01a" && ord.every((id) => MICRO.some((m) => m.id === id)), JSON.stringify(pj).slice(0, 120));
+  ok("migration v6→v7: plan_json → v8 канонический", pj.version === 8 && pj.source === "canonical" && ord.length === MICRO.length && ord[0] === "L01a" && ord.every((id) => MICRO.some((m) => m.id === id)), JSON.stringify(pj).slice(0, 120));
   ok("migration v6: rationale сохранён", pj.rationale === "old plan");
 }
 
@@ -125,7 +125,7 @@ const { hasComponents } = await import("../src/data/bot/components.js");
   const plan = onb.fallbackPlan("work", new Set(), prof);
   ok("plan v8: 51 урок, база первой", plan.order.length === MICRO.length && plan.order[0] === "L01a" && plan.order.slice(0, 14).every((id) => MICRO.find((m) => m.id === id)!.parent <= 4));
   ok("plan v8: источник canonical + modes", plan.source === "canonical" && plan.version === 8 && Object.keys(plan.modes).length === plan.order.length && Object.values(plan.modes).every((m) => m === "full" || m === "fast"));
-  ok("plan v7: порядок соблюдает i+1 горизонт", onb.planRespectsHorizon(plan.order));
+  ok("plan v8: порядок соблюдает i+1 горизонт", onb.planRespectsHorizon(plan.order));
   const req1 = onb.parsePlanRequest("хочу 2 урока в день и пропустить тему 10");
   ok("parsePlanRequest: темп+пропуск", req1.lpd === 2 && req1.skipParents.includes(10), JSON.stringify(req1));
   const applied1 = onb.applyPlanRequest(plan, req1);
@@ -154,14 +154,14 @@ const { hasComponents } = await import("../src/data/bot/components.js");
 // 5. SELF-лестница
 {
   const v = lessonV5("L04e");
-  const known = new Set(allowedUpTo("L04e").words.map((w) => w.zh));
+  const known = selfKnown("L04e");
   const item = { q_ru: "", q_zh: v.self.skeleton, a_zh: v.self.a_zh, a_ru: "", accepts: v.self.accepts };
   ok("SELF L1: эталон", basicSelfCheck("我有两个孩子", item, known).accepted);
   ok("SELF L2/L1: отрицание", basicSelfCheck("我没有孩子", item, known).accepted);
   const r3 = basicSelfCheck("wo you liang ge haizi", item, known);
   ok("SELF L3: пиньинь", r3.accepted && r3.level === 3 && (r3.showZh ?? "").includes("孩子"), JSON.stringify(r3));
   const v3 = lessonV5("L03a");
-  const k3 = new Set(allowedUpTo("L03a").words.map((w) => w.zh));
+  const k3 = selfKnown("L03a");
   const r4 = basicSelfCheck("我是安娜", { q_ru: "", q_zh: v3.self.skeleton, a_zh: v3.self.a_zh, a_ru: "", accepts: v3.self.accepts }, k3);
   ok("SELF L4: имя без штрафа", r4.accepted && r4.level === 4);
   ok("SELF L6: ерунда не принята", !basicSelfCheck("абракадабра", item, known).accepted);
@@ -249,9 +249,9 @@ const { hasComponents } = await import("../src/data/bot/components.js");
 {
   const { PACK_WORDS, GOAL_PACKS, packFor } = await import("../src/data/bot/goal_packs.js");
   const curWords = new Set(MICRO.flatMap((m) => m.words.map((w) => w[0])));
-  ok("packs: 4 цели × 11 тем (5–15)", GOAL_PACKS.length === 44 && GOAL_PACKS.every((p) => p.parent >= 5 && p.parent <= 15));
+  ok("packs: 4 цели × 15 тем (1–15)", GOAL_PACKS.length === 60 && GOAL_PACKS.every((p) => p.parent >= 1 && p.parent <= 15));
   ok("packs: 3–5 слов, дизъюнктны с curriculum", GOAL_PACKS.every((p) => p.words.length >= 3 && p.words.length <= 5) && !PACK_WORDS.some((w) => curWords.has(w.zh)));
-  ok("packs: packFor находит", !!packFor("travel", 5) && packFor("travel", 1) === undefined);
+  ok("packs: packFor находит", !!packFor("travel", 5) && !!packFor("travel", 1) && packFor("travel", 0) === undefined);
   const { addBonus } = srs;
   const tg9 = 9;
   fsm.ensureUser(tg9);

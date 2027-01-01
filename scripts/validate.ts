@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pinyin } from "pinyin-pro";
-import { MICRO, WORD_INDEX, ALL_ZH } from "../src/data/bot/curriculum.js";
+import { MICRO, WORD_INDEX, ALL_ZH, selfKnown } from "../src/data/bot/curriculum.js";
 import { HSK30_L1_FORMS, HSK30_L1_DEFERRED, hskTokenizable } from "../src/data/bot/hsk30_l1.js";
 import { POOLS } from "../src/data/bot/copy.js";
 import { lessonV5, commonAllowed, tokenizeZh, slotDiff, negVariant } from "../src/content.js";
@@ -318,9 +318,8 @@ MICRO.forEach((m, idx) => {
     if (![...prevAll].some((w) => joined.includes(w))) err("7.14", `${id}: нет рециклинга`);
   }
 
-  // SELF (4.5: ролевая)
-  const known = new Set(commonAllowed(id));
-  for (const [zh] of m.words) known.add(zh);
+  // SELF (4.5: ролевая). known БЕЗ PROPER — имена идут через L4 «без штрафа».
+  const known = selfKnown(id);
   if (v.self.accepts.length < 3) err("7.13", `${id}: accepts <3`);
   const sItem = { q_ru: "", q_zh: v.self.skeleton, a_zh: v.self.a_zh, a_ru: "", accepts: v.self.accepts };
   for (const a of [v.self.a_zh, ...v.self.accepts]) if (!basicSelfCheck(a, sItem, known).accepted) err("7.13", `${id}: accepts «${a}» не принят`);

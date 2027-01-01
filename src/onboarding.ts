@@ -4,7 +4,7 @@
 // /plan <текст> меняет только pacing/skips/bonus-pack (детерминированный парсер).
 import { aiJson, aiConfigured } from "./ai.js";
 import { db, logEvent } from "./db.js";
-import { MICRO, microById, WORD_INDEX } from "./data/bot/curriculum.js";
+import { MICRO, microById, WORD_INDEX, PROPER } from "./data/bot/curriculum.js";
 import { PLACEMENT_BANK, type PlacementItem } from "./data/bot/placement_bank.js";
 import { lessonOrder, canonicalOrder, GOAL_LABEL } from "./order.js";
 import { lessonV5, tokenizeZh, type LessonV5 } from "./content.js";
@@ -445,7 +445,8 @@ function tryLesson(id: string) {
 
 /** Проверка i+1: каждый урок плана токенизируется каноническим префиксом + своими словами. */
 export function planRespectsHorizon(ids: string[], completed?: Set<string>): boolean {
-  const allowed = new Set<string>();
+  // PROPER (имена каста/города) доступны с первого урока (flow v8).
+  const allowed = new Set(PROPER.map((w) => w[0]));
   if (completed) for (const m of MICRO) if (completed.has(m.id)) for (const w of m.words) allowed.add(w[0]);
   for (const id of ids) {
     const m = microById(id);
