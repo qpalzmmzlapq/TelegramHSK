@@ -678,9 +678,9 @@ async function renderSummary(ctx: Context, u: UserRow): Promise<void> {
   }
 }
 
-// ---------- Бонус-пак (цель × тема 5–15), один раз на тему ----------
+// ---------- Бонус-пак (цель × тема 1–15), один раз на тему ----------
 async function maybeBonusPack(ctx: Context, u: UserRow, parent: number): Promise<void> {
-  if (parent < 5 || parent > 15) return;
+  if (parent < 1 || parent > 15) return;
   const goal = goalOf(u);
   const plan = getPlan(u.tg_id);
   if (plan && plan.packs_shown.includes(parent)) return;

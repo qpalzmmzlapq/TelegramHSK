@@ -1,7 +1,7 @@
 {
  "version": 3,
  "engine": "edge-tts",
- "generated_at": "2027-01-01T12:34:48.025Z",
+ "generated_at": "2027-01-01T14:33:48.049Z",
  "files": {
   "2b226889ce123d86f940c346be9ee0f9ea74cd44": {
    "key": "2b226889ce123d86f940c346be9ee0f9ea74cd44",
@@ -1983,6 +1983,26 @@
    "kind": "line",
    "lesson": "L05a"
   },
+  "314b5903b1c8ef529e1c44ba71bfb14128a2732a": {
+   "key": "314b5903b1c8ef529e1c44ba71bfb14128a2732a",
+   "sha1": "1e8e2ed7c1c6730375d72cecda1fed448e667810",
+   "text": "明天星期二？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1752,
+   "kind": "line",
+   "lesson": "L05a"
+  },
+  "a7f54dda6229a8afd92e74a07880c7c6c1bf95f6": {
+   "key": "a7f54dda6229a8afd92e74a07880c7c6c1bf95f6",
+   "sha1": "55f5520f633285089d85c69746974f56289b4914",
+   "text": "是，明天星期二！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2197,
+   "kind": "line",
+   "lesson": "L05a"
+  },
   "e20b1d6a77923ecdb01bbe6f158754f4d32ca4d9": {
    "key": "e20b1d6a77923ecdb01bbe6f158754f4d32ca4d9",
    "sha1": "f75110a8b3fdd9e9ab18d0e79e2d7e8c58ec9e91",
@@ -2080,6 +2100,16 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L05b"
+  },
+  "449e159fab2eaed7b337e5bb4ab397cbde31cc17": {
+   "key": "449e159fab2eaed7b337e5bb4ab397cbde31cc17",
+   "sha1": "ad13d8e361950819c3449fb860e7af8a691b629d",
+   "text": "生日",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1072,
    "kind": "word",
    "lesson": "L05b"
   },
@@ -2313,6 +2343,16 @@
    "kind": "line",
    "lesson": "L05c"
   },
+  "0e44f04a6245e2404ad109dddf4c87bfb8efaf8a": {
+   "key": "0e44f04a6245e2404ad109dddf4c87bfb8efaf8a",
+   "sha1": "5cb5c775bc9a9ed709b6c5fe714d74c6a627f948",
+   "text": "是！我们说话吧！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2551,
+   "kind": "line",
+   "lesson": "L05c"
+  },
   "4f045ac083cfaba4f91b3f80a5629779af353e62": {
    "key": "4f045ac083cfaba4f91b3f80a5629779af353e62",
    "sha1": "cd361eacf3920475f58eeb06ea0e06cea311b4a6",
@@ -2381,6 +2421,16 @@
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1752,
    "kind": "si",
+   "lesson": "L06a"
+  },
+  "771dd1f97467e1580c02b727edebdc42dd29a6e8": {
+   "key": "771dd1f97467e1580c02b727edebdc42dd29a6e8",
+   "sha1": "7d09beec1a099403237a1f54a42c4d4ee2a3211b",
+   "text": "我想妈妈！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1379,
+   "kind": "line",
    "lesson": "L06a"
   },
   "8e2e3b3ec9cee2585c40a43b5510944532bccde6": {
@@ -2543,6 +2593,26 @@
    "kind": "line",
    "lesson": "L06b"
   },
+  "d987eb9554a493b90c1788082912623251b3ca6d": {
+   "key": "d987eb9554a493b90c1788082912623251b3ca6d",
+   "sha1": "eaa46c9e0485622ad6f57cbe6b296e3276c00f4d",
+   "text": "你有电视吗？你有电脑吗？",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 3167,
+   "kind": "line",
+   "lesson": "L06b"
+  },
+  "6bd45c32c39abcb80800e0f6751291f3940b26a2": {
+   "key": "6bd45c32c39abcb80800e0f6751291f3940b26a2",
+   "sha1": "3be7a4bf0a8bb9b706d85533965e48a310bc00b4",
+   "text": "我有电视，有电脑！",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2352,
+   "kind": "line",
+   "lesson": "L06b"
+  },
   "27d08b7256094ebe848b663573dd0534bd6b4f68": {
    "key": "27d08b7256094ebe848b663573dd0534bd6b4f68",
    "sha1": "dec9d86e1a775d32109593cc675c8afcc12e0d3a",
@@ -2673,6 +2743,16 @@
    "kind": "line",
    "lesson": "L06c"
   },
+  "265cb383e82cf747de764b39d4c9fb0158691741": {
+   "key": "265cb383e82cf747de764b39d4c9fb0158691741",
+   "sha1": "01a2ac169dcce3447c4578b6754884b88f933d34",
+   "text": "我有事！",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1039,
+   "kind": "line",
+   "lesson": "L06c"
+  },
   "4fe36e3700b36fc38f1a8563427ce2e828a2db31": {
    "key": "4fe36e3700b36fc38f1a8563427ce2e828a2db31",
    "sha1": "71aecf547dad513ba0c2ba6ae02647e1db5df22f",
@@ -2680,6 +2760,26 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1704,
+   "kind": "line",
+   "lesson": "L06c"
+  },
+  "07e73599ffb097d1f672007949a4434f324b24d9": {
+   "key": "07e73599ffb097d1f672007949a4434f324b24d9",
+   "sha1": "d00975d4eb726588d3edd39f4d8fd4626a2f4f70",
+   "text": "我们唱歌吧！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1752,
+   "kind": "line",
+   "lesson": "L06c"
+  },
+  "fe4c5b0da7dd3e2b8b89597e409d011d286f259b": {
+   "key": "fe4c5b0da7dd3e2b8b89597e409d011d286f259b",
+   "sha1": "0ea7dc57afcea27cb956006e33bcc584d217820e",
+   "text": "好，我唱歌！",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1834,
    "kind": "line",
    "lesson": "L06c"
   },
@@ -2933,6 +3033,16 @@
    "kind": "line",
    "lesson": "L07b"
   },
+  "b16de8d75a706c308006432a7e2cb06faffb9a04": {
+   "key": "b16de8d75a706c308006432a7e2cb06faffb9a04",
+   "sha1": "47ce77e892ed1699c98dd7714bc01f0b4e28a500",
+   "text": "早上好！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1187,
+   "kind": "line",
+   "lesson": "L07b"
+  },
   "df061c5c3ba088c5e3d9996510a8fb264fdb9980": {
    "key": "df061c5c3ba088c5e3d9996510a8fb264fdb9980",
    "sha1": "00416aa1cc465f0aba3bba4e211bdb25fb9fb554",
@@ -3080,6 +3190,16 @@
    "voice": "B",
    "engine": "edge:zh-CN-YunxiNeural",
    "duration_ms": 2352,
+   "kind": "line",
+   "lesson": "L07c"
+  },
+  "f1beddeb9fab3a336aa81ccc16dd19dc8f18a871": {
+   "key": "f1beddeb9fab3a336aa81ccc16dd19dc8f18a871",
+   "sha1": "552ec853913141bf87c5f8c21d28a67e340522b2",
+   "text": "我早上上班！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1752,
    "kind": "line",
    "lesson": "L07c"
   },
@@ -3523,16 +3643,6 @@
    "kind": "word",
    "lesson": "L08b"
   },
-  "6ae68996e4d3ff68a0e280fb41fa577e432cf406": {
-   "key": "6ae68996e4d3ff68a0e280fb41fa577e432cf406",
-   "sha1": "cadaf7c75cf44117c4c92cad10324ad23e1857eb",
-   "text": "店",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1052,
-   "kind": "word",
-   "lesson": "L08b"
-  },
   "f318cb12e184614f90781428f97a2734aaaf8ab6": {
    "key": "f318cb12e184614f90781428f97a2734aaaf8ab6",
    "sha1": "815f2b40e689234bd2d854e8f931c303ac617bb2",
@@ -3923,6 +4033,16 @@
    "kind": "line",
    "lesson": "L08d"
   },
+  "fca512d35fc4e2767b9e510cbd10ea1c4ffdc2f2": {
+   "key": "fca512d35fc4e2767b9e510cbd10ea1c4ffdc2f2",
+   "sha1": "7e1b50c89d75af5e526525cca108d89acc1c81e5",
+   "text": "不是，你能在这里吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2652,
+   "kind": "line",
+   "lesson": "L08d"
+  },
   "4adb297a9533ceb6485ac40572ffda74757f12c3": {
    "key": "4adb297a9533ceb6485ac40572ffda74757f12c3",
    "sha1": "9fef48c7e0e309d3f11a4a6ac27fe154edee036e",
@@ -3940,6 +4060,16 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1297,
+   "kind": "line",
+   "lesson": "L08d"
+  },
+  "24469544ac78295cce2821f6838c9f75eb5006d1": {
+   "key": "24469544ac78295cce2821f6838c9f75eb5006d1",
+   "sha1": "91fa9b4945fc8bc85b51e1960d6a2875ea795bd8",
+   "text": "我有房间，有桌子椅子！",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2952,
    "kind": "line",
    "lesson": "L08d"
   },
@@ -4043,6 +4173,16 @@
    "kind": "si",
    "lesson": "L09a"
   },
+  "2b2e23e354453eef3a526bbfcb384fa9f7d431f0": {
+   "key": "2b2e23e354453eef3a526bbfcb384fa9f7d431f0",
+   "sha1": "fdb77dc890b79e080be8c4fb516e561870b0f3b9",
+   "text": "我在学校，我上课！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2324,
+   "kind": "line",
+   "lesson": "L09a"
+  },
   "c7716aa33f9fb4ad35b956e80fc4d270cffa8f21": {
    "key": "c7716aa33f9fb4ad35b956e80fc4d270cffa8f21",
    "sha1": "09a921218bf9038c0c0678ccb1be192465bd5740",
@@ -4053,6 +4193,16 @@
    "kind": "line",
    "lesson": "L09a"
   },
+  "879c0dac82d61f81178ddd75f5fac0b3ed8b5e93": {
+   "key": "879c0dac82d61f81178ddd75f5fac0b3ed8b5e93",
+   "sha1": "fd5d24fa69b833b52d2338684e8d9ad1eafd3dcd",
+   "text": "是，学校里有学生！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2412,
+   "kind": "line",
+   "lesson": "L09a"
+  },
   "fed726607801933bd1ffc7bc587f04dd055fcb6e": {
    "key": "fed726607801933bd1ffc7bc587f04dd055fcb6e",
    "sha1": "6e0a03cd25e154d506f04901bb133fbb51a3baea",
@@ -4060,6 +4210,26 @@
    "voice": "B",
    "engine": "edge:zh-CN-YunxiNeural",
    "duration_ms": 2052,
+   "kind": "line",
+   "lesson": "L09a"
+  },
+  "2222a87f2984d7c98f7f7bde2109596182411f84": {
+   "key": "2222a87f2984d7c98f7f7bde2109596182411f84",
+   "sha1": "805d53b5850c185a8f61920c0e9bbad51759c34d",
+   "text": "不是，我是小学生，我有书！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 3249,
+   "kind": "line",
+   "lesson": "L09a"
+  },
+  "c65f66fab244711145261d2514f33c76a4963a98": {
+   "key": "c65f66fab244711145261d2514f33c76a4963a98",
+   "sha1": "cb9526a3bc52da6c8a4630269d99657db1f6d41f",
+   "text": "你什么时候下课？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2352,
    "kind": "line",
    "lesson": "L09a"
   },
@@ -4273,6 +4443,16 @@
    "kind": "word",
    "lesson": "L09c"
   },
+  "3bd32ed6c5fa3b3f16ca2f9492e62f103130bc6f": {
+   "key": "3bd32ed6c5fa3b3f16ca2f9492e62f103130bc6f",
+   "sha1": "07d8f52093f0393a1e7bea19271ab0bf0216f8ea",
+   "text": "考试",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1103,
+   "kind": "word",
+   "lesson": "L09c"
+  },
   "15b79e2efc44b087500ea4ef5a08284e1ecf80fc": {
    "key": "15b79e2efc44b087500ea4ef5a08284e1ecf80fc",
    "sha1": "6f652fe9c4149152b70335e90ec1148f5dfdc1c6",
@@ -4313,6 +4493,16 @@
    "kind": "line",
    "lesson": "L09c"
   },
+  "3a62d1e5ac21470a88551dbd6aade83481c88abc": {
+   "key": "3a62d1e5ac21470a88551dbd6aade83481c88abc",
+   "sha1": "f3fbfa8c5bd16cb60890db9749bb5b2351f151b1",
+   "text": "你有课吗？你看见老师吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 3226,
+   "kind": "line",
+   "lesson": "L09c"
+  },
   "e3fc6a3158d7f6483e35d27bca920e172f70e561": {
    "key": "e3fc6a3158d7f6483e35d27bca920e172f70e561",
    "sha1": "3d18568994a42c3fc7ecfeefa9a292360d6637dd",
@@ -4320,6 +4510,16 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 3017,
+   "kind": "line",
+   "lesson": "L09c"
+  },
+  "43154c914b2d51e827649a9ec3ff9a275c79b731": {
+   "key": "43154c914b2d51e827649a9ec3ff9a275c79b731",
+   "sha1": "fe0ca4da710ba713b0e156162ab5455539e22ec2",
+   "text": "是，我看见老师！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2185,
    "kind": "line",
    "lesson": "L09c"
   },
@@ -4593,6 +4793,16 @@
    "kind": "line",
    "lesson": "L10b"
   },
+  "af286cc76c3b2c8bc01ecb5d1eef91d9ba3db91b": {
+   "key": "af286cc76c3b2c8bc01ecb5d1eef91d9ba3db91b",
+   "sha1": "1ca6be27c0313d5c331ac19551b9e37d37c10bbd",
+   "text": "你想买多少本书？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2352,
+   "kind": "line",
+   "lesson": "L10b"
+  },
   "c746b88b9fefbd80fb4550de49e4d4982cf9c150": {
    "key": "c746b88b9fefbd80fb4550de49e4d4982cf9c150",
    "sha1": "7a3af4d7fc17444568e34b122fb7a322bf35dfc8",
@@ -4600,6 +4810,16 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1441,
+   "kind": "line",
+   "lesson": "L10b"
+  },
+  "9570b81f4bf4879edd288dc2137d9dec18e30cfe": {
+   "key": "9570b81f4bf4879edd288dc2137d9dec18e30cfe",
+   "sha1": "cb74ade852de503cda0092320d2845c3e24128b8",
+   "text": "衣服怎么样？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1752,
    "kind": "line",
    "lesson": "L10b"
   },
@@ -4813,6 +5033,16 @@
    "kind": "line",
    "lesson": "L10c"
   },
+  "43294e69945685cccbaf340dd663cad2c3073291": {
+   "key": "43294e69945685cccbaf340dd663cad2c3073291",
+   "sha1": "2fc9a5daef5574a0308868baf132fc2b0d9b63c8",
+   "text": "歌好听吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1452,
+   "kind": "line",
+   "lesson": "L10c"
+  },
   "c4afbe27c6e8383dca1a1f87107dcca9b4c4f51c": {
    "key": "c4afbe27c6e8383dca1a1f87107dcca9b4c4f51c",
    "sha1": "2f3a74158b1281b8990c1468da511dd7e4c02626",
@@ -4820,6 +5050,36 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1884,
+   "kind": "line",
+   "lesson": "L10c"
+  },
+  "4e6238480e998f569d54341f5ec0bd588de36244": {
+   "key": "4e6238480e998f569d54341f5ec0bd588de36244",
+   "sha1": "856ae5c46a398414ed3f808ba333bb88f2fc2e42",
+   "text": "它小吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1147,
+   "kind": "line",
+   "lesson": "L10c"
+  },
+  "8567aa08ecf2b02c63d9c2c34b2e1d27249e8165": {
+   "key": "8567aa08ecf2b02c63d9c2c34b2e1d27249e8165",
+   "sha1": "f3d3a57411414abd49c4ff6ae9198aa15b66c0cd",
+   "text": "是，小，好看，好玩儿！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2802,
+   "kind": "line",
+   "lesson": "L10c"
+  },
+  "ac0d88e27991b710df9007ac26006f5e245e6bd8": {
+   "key": "ac0d88e27991b710df9007ac26006f5e245e6bd8",
+   "sha1": "339cd6a12ab98e33b415373cb8c35ecc690d2b96",
+   "text": "好，你买这个吧！",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2075,
    "kind": "line",
    "lesson": "L10c"
   },
@@ -4973,6 +5233,16 @@
    "kind": "line",
    "lesson": "L10d"
   },
+  "a9fc5d4820e9ab1a2452f32751d4eef37005398e": {
+   "key": "a9fc5d4820e9ab1a2452f32751d4eef37005398e",
+   "sha1": "6af6d7c07fb7be58c09fd96b3cc5e658ba702755",
+   "text": "哪些苹果有？",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1617,
+   "kind": "line",
+   "lesson": "L10d"
+  },
   "1160e3e8020f6d5f3c4ccb77ea429ea769f578fe": {
    "key": "1160e3e8020f6d5f3c4ccb77ea429ea769f578fe",
    "sha1": "2ee66deb56dcbb0bebb879b9eff361b4bb963a7b",
@@ -5012,6 +5282,16 @@
    "duration_ms": 1866,
    "kind": "line",
    "lesson": "L10d"
+  },
+  "b8f50bf5dcc851867ed6cfa4866ca7c4811987ad": {
+   "key": "b8f50bf5dcc851867ed6cfa4866ca7c4811987ad",
+   "sha1": "f62565825afefb2cd26d0d475e10f904f308f013",
+   "text": "认真",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1069,
+   "kind": "word",
+   "lesson": "L10f"
   },
   "3623b97d0acd5f079a936df4e8cb85f74ef2ab11": {
    "key": "3623b97d0acd5f079a936df4e8cb85f74ef2ab11",
@@ -5553,6 +5833,16 @@
    "kind": "word",
    "lesson": "L12a"
   },
+  "cdc505af2b36c173bf6c7367ff2955df41d384b9": {
+   "key": "cdc505af2b36c173bf6c7367ff2955df41d384b9",
+   "sha1": "7a32f2f30f7814cfd29345bd761d49709958a64d",
+   "text": "感冒",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1026,
+   "kind": "word",
+   "lesson": "L12a"
+  },
   "f4d9d7ba2b2fbcded39b825a076b0e2f5550cbb4": {
    "key": "f4d9d7ba2b2fbcded39b825a076b0e2f5550cbb4",
    "sha1": "4e62e5ed9158857d7a4948ef6b8a25106a80bcba",
@@ -5707,6 +5997,26 @@
    "key": "e180b63d3054f6dee3e1e4688320ed6edbde00f4",
    "sha1": "84a8ae6861226b088f1ad1dab764a59dfe618798",
    "text": "天",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L12b"
+  },
+  "a9fb443366990985d3fa343662305c8e43de648c": {
+   "key": "a9fb443366990985d3fa343662305c8e43de648c",
+   "sha1": "c5858be07e2c180f4a31b67e3c618f9be70852a9",
+   "text": "身体",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1150,
+   "kind": "word",
+   "lesson": "L12b"
+  },
+  "f21a9afcb8507eabb107197ff7e9f9a4d9eb7399": {
+   "key": "f21a9afcb8507eabb107197ff7e9f9a4d9eb7399",
+   "sha1": "705520ac1f2b494860aafacf67a11babb4365b1d",
+   "text": "药",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1052,
@@ -6023,6 +6333,36 @@
    "kind": "word",
    "lesson": "L13a"
   },
+  "ea30cace80ed81b6979a2b482a2ec2b5b1109c40": {
+   "key": "ea30cace80ed81b6979a2b482a2ec2b5b1109c40",
+   "sha1": "376543bf089912d5fae39e7a921f0ad9d04d9d6a",
+   "text": "牛奶",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1095,
+   "kind": "word",
+   "lesson": "L13a"
+  },
+  "49d069d9a35df4b39f5f26001d9e5a8e6835ae18": {
+   "key": "49d069d9a35df4b39f5f26001d9e5a8e6835ae18",
+   "sha1": "621e5123f9180577ee3deb0187db82889c2a0b78",
+   "text": "面包",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1043,
+   "kind": "word",
+   "lesson": "L13a"
+  },
+  "7ae525ecd5f1f70907420b8f0e9c07bae18ce233": {
+   "key": "7ae525ecd5f1f70907420b8f0e9c07bae18ce233",
+   "sha1": "be45686224ce4cf1f03a98fa318bd29e57eaa1d4",
+   "text": "咖啡",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1057,
+   "kind": "word",
+   "lesson": "L13a"
+  },
   "2503edf6d48a853e69ad7e6697cd34986c3b2053": {
    "key": "2503edf6d48a853e69ad7e6697cd34986c3b2053",
    "sha1": "5a5ad70f5a0aaf10735a6c5a96a90ce61364f0ab",
@@ -6333,16 +6673,6 @@
    "kind": "word",
    "lesson": "L13c"
   },
-  "21a7c8031b5c0cbd28e1dcec474106b6ecdb1b8a": {
-   "key": "21a7c8031b5c0cbd28e1dcec474106b6ecdb1b8a",
-   "sha1": "d0a52d4b160da53342c01d6581e430c8828afe68",
-   "text": "面条儿",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1096,
-   "kind": "word",
-   "lesson": "L13c"
-  },
   "796228fd05aaff7a5353684fecdcb65dfafba3d9": {
    "key": "796228fd05aaff7a5353684fecdcb65dfafba3d9",
    "sha1": "064f5d6f9d9b8fe5538574038ea1bf59e735380a",
@@ -6503,23 +6833,13 @@
    "kind": "word",
    "lesson": "L14a"
   },
-  "ea30cace80ed81b6979a2b482a2ec2b5b1109c40": {
-   "key": "ea30cace80ed81b6979a2b482a2ec2b5b1109c40",
-   "sha1": "376543bf089912d5fae39e7a921f0ad9d04d9d6a",
-   "text": "牛奶",
+  "aa5d4d88eda00fce5c6855a2227e86155d2a56d7": {
+   "key": "aa5d4d88eda00fce5c6855a2227e86155d2a56d7",
+   "sha1": "0836a7c5909e4507dff1dea371cfe4d12e11dcd6",
+   "text": "票",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1095,
-   "kind": "word",
-   "lesson": "L14a"
-  },
-  "49d069d9a35df4b39f5f26001d9e5a8e6835ae18": {
-   "key": "49d069d9a35df4b39f5f26001d9e5a8e6835ae18",
-   "sha1": "621e5123f9180577ee3deb0187db82889c2a0b78",
-   "text": "面包",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1043,
+   "duration_ms": 1052,
    "kind": "word",
    "lesson": "L14a"
   },
@@ -7153,6 +7473,16 @@
    "kind": "line",
    "lesson": "L15a"
   },
+  "5f861dcd41e3c42d18057149c04a7371713aaa3e": {
+   "key": "5f861dcd41e3c42d18057149c04a7371713aaa3e",
+   "sha1": "585f0bd72b1a95a67ce67328c692b2bcefa03f1f",
+   "text": "文具",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1066,
+   "kind": "pack",
+   "lesson": "pack-study-4"
+  },
   "98792ae4488a018924ca398d99a61bc5b251f751": {
    "key": "98792ae4488a018924ca398d99a61bc5b251f751",
    "sha1": "b88f36bb638716a67cdaa7f221d0c323e06dde13",
@@ -7160,16 +7490,6 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1087,
-   "kind": "pack",
-   "lesson": "pack-travel-5"
-  },
-  "aa5d4d88eda00fce5c6855a2227e86155d2a56d7": {
-   "key": "aa5d4d88eda00fce5c6855a2227e86155d2a56d7",
-   "sha1": "0836a7c5909e4507dff1dea371cfe4d12e11dcd6",
-   "text": "票",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1052,
    "kind": "pack",
    "lesson": "pack-travel-5"
   },
@@ -7213,16 +7533,6 @@
    "kind": "pack",
    "lesson": "pack-work-5"
   },
-  "3bd32ed6c5fa3b3f16ca2f9492e62f103130bc6f": {
-   "key": "3bd32ed6c5fa3b3f16ca2f9492e62f103130bc6f",
-   "sha1": "07d8f52093f0393a1e7bea19271ab0bf0216f8ea",
-   "text": "考试",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1103,
-   "kind": "pack",
-   "lesson": "pack-study-5"
-  },
   "cde60cf1df9636aa030f6c7dfba58e6d611caa96": {
    "key": "cde60cf1df9636aa030f6c7dfba58e6d611caa96",
    "sha1": "d8abdf3814f849e1289e4f2e31b584c58b70d29d",
@@ -7250,16 +7560,6 @@
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
    "duration_ms": 1088,
-   "kind": "pack",
-   "lesson": "pack-self-5"
-  },
-  "449e159fab2eaed7b337e5bb4ab397cbde31cc17": {
-   "key": "449e159fab2eaed7b337e5bb4ab397cbde31cc17",
-   "sha1": "ad13d8e361950819c3449fb860e7af8a691b629d",
-   "text": "生日",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1072,
    "kind": "pack",
    "lesson": "pack-self-5"
   },
@@ -7813,16 +8113,6 @@
    "kind": "pack",
    "lesson": "pack-work-10"
   },
-  "5f861dcd41e3c42d18057149c04a7371713aaa3e": {
-   "key": "5f861dcd41e3c42d18057149c04a7371713aaa3e",
-   "sha1": "585f0bd72b1a95a67ce67328c692b2bcefa03f1f",
-   "text": "文具",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1066,
-   "kind": "pack",
-   "lesson": "pack-study-10"
-  },
   "e20b5689240e6819fe52a85557d7b104325e6df0": {
    "key": "e20b5689240e6819fe52a85557d7b104325e6df0",
    "sha1": "8e90397b0baa491f81b2e66c7de42d4994dbc831",
@@ -8003,26 +8293,6 @@
    "kind": "pack",
    "lesson": "pack-travel-12"
   },
-  "cdc505af2b36c173bf6c7367ff2955df41d384b9": {
-   "key": "cdc505af2b36c173bf6c7367ff2955df41d384b9",
-   "sha1": "7a32f2f30f7814cfd29345bd761d49709958a64d",
-   "text": "感冒",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1026,
-   "kind": "pack",
-   "lesson": "pack-travel-12"
-  },
-  "f21a9afcb8507eabb107197ff7e9f9a4d9eb7399": {
-   "key": "f21a9afcb8507eabb107197ff7e9f9a4d9eb7399",
-   "sha1": "705520ac1f2b494860aafacf67a11babb4365b1d",
-   "text": "药",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1052,
-   "kind": "pack",
-   "lesson": "pack-travel-12"
-  },
   "2bf4d6862d840fc5854b959229a11d45ef3441eb": {
    "key": "2bf4d6862d840fc5854b959229a11d45ef3441eb",
    "sha1": "0aab5f250926c75ec3f6d05f2d5e2bfdb753ec35",
@@ -8103,16 +8373,6 @@
    "kind": "pack",
    "lesson": "pack-self-12"
   },
-  "a9fb443366990985d3fa343662305c8e43de648c": {
-   "key": "a9fb443366990985d3fa343662305c8e43de648c",
-   "sha1": "c5858be07e2c180f4a31b67e3c618f9be70852a9",
-   "text": "身体",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1150,
-   "kind": "pack",
-   "lesson": "pack-self-12"
-  },
   "36a93c4e41c0e77fad6f6a8d5a9f3ac89316bc69": {
    "key": "36a93c4e41c0e77fad6f6a8d5a9f3ac89316bc69",
    "sha1": "392c6e5c886732fdcbc083736b420e5245204f17",
@@ -8142,16 +8402,6 @@
    "duration_ms": 1058,
    "kind": "pack",
    "lesson": "pack-travel-13"
-  },
-  "7ae525ecd5f1f70907420b8f0e9c07bae18ce233": {
-   "key": "7ae525ecd5f1f70907420b8f0e9c07bae18ce233",
-   "sha1": "be45686224ce4cf1f03a98fa318bd29e57eaa1d4",
-   "text": "咖啡",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1057,
-   "kind": "pack",
-   "lesson": "pack-work-13"
   },
   "7912a097895d4461fea01cc5fae10671b39f8665": {
    "key": "7912a097895d4461fea01cc5fae10671b39f8665",
@@ -8353,66 +8603,6 @@
    "kind": "pack",
    "lesson": "pack-self-14"
   },
-  "8622d9c23d704f0431412652a317221011eb4278": {
-   "key": "8622d9c23d704f0431412652a317221011eb4278",
-   "sha1": "328916389bc83bbf6b36f692c53edb13de0a22ed",
-   "text": "钱包",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1066,
-   "kind": "pack",
-   "lesson": "pack-travel-15"
-  },
-  "628f81f088034fe59784521a8a92f505f51cfaad": {
-   "key": "628f81f088034fe59784521a8a92f505f51cfaad",
-   "sha1": "8a0f53ff6bdb4268c39961fdd79437e79d005927",
-   "text": "钥匙",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1093,
-   "kind": "pack",
-   "lesson": "pack-travel-15"
-  },
-  "0e7f655a80a86a735d391949c46dde1d5fb66a6a": {
-   "key": "0e7f655a80a86a735d391949c46dde1d5fb66a6a",
-   "sha1": "a15a9736d49c16495d9b3ab0f769cfdc575a3a4b",
-   "text": "硬币",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1073,
-   "kind": "pack",
-   "lesson": "pack-travel-15"
-  },
-  "5f0c8ed02cfc3ab73fcec74aa841b8b78a608422": {
-   "key": "5f0c8ed02cfc3ab73fcec74aa841b8b78a608422",
-   "sha1": "1cab56df4cbd65e5a2285d07fba1e7549a6b9071",
-   "text": "名片",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1122,
-   "kind": "pack",
-   "lesson": "pack-work-15"
-  },
-  "1b2c70e129628a9157f10c98ae86b61c552292cf": {
-   "key": "1b2c70e129628a9157f10c98ae86b61c552292cf",
-   "sha1": "379914680080ad0117192546f471dc947bd5434b",
-   "text": "奖金",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1043,
-   "kind": "pack",
-   "lesson": "pack-work-15"
-  },
-  "4d7f19c3ce5c16fd1d958ed33960c1c0129900a0": {
-   "key": "4d7f19c3ce5c16fd1d958ed33960c1c0129900a0",
-   "sha1": "fbe556817ae6b3f2a4ee44b554098bde95bfedf8",
-   "text": "团队",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1076,
-   "kind": "pack",
-   "lesson": "pack-work-15"
-  },
   "41bed3844a7621e47de6378f2bc30c083b9db145": {
    "key": "41bed3844a7621e47de6378f2bc30c083b9db145",
    "sha1": "b0183b4872ca025cf4c20fd25564e4957323b2a1",
@@ -8432,46 +8622,6 @@
    "duration_ms": 1002,
    "kind": "pack",
    "lesson": "pack-study-15"
-  },
-  "b8f50bf5dcc851867ed6cfa4866ca7c4811987ad": {
-   "key": "b8f50bf5dcc851867ed6cfa4866ca7c4811987ad",
-   "sha1": "f62565825afefb2cd26d0d475e10f904f308f013",
-   "text": "认真",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1069,
-   "kind": "pack",
-   "lesson": "pack-study-15"
-  },
-  "a634d5549473adca38d66d463fdb4b5a9c95c9f5": {
-   "key": "a634d5549473adca38d66d463fdb4b5a9c95c9f5",
-   "sha1": "73e9d173672a041aaa2fd47872217d21ec9dedeb",
-   "text": "玩具",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1061,
-   "kind": "pack",
-   "lesson": "pack-self-15"
-  },
-  "6e6cc9a2f176a9f73be04e097e7016bd1f4aa1e1": {
-   "key": "6e6cc9a2f176a9f73be04e097e7016bd1f4aa1e1",
-   "sha1": "626c838f210809b10dd586c5b73236ecee4075d6",
-   "text": "鞋子",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1106,
-   "kind": "pack",
-   "lesson": "pack-self-15"
-  },
-  "4a96e262804ce3124de495ebef088d063889d832": {
-   "key": "4a96e262804ce3124de495ebef088d063889d832",
-   "sha1": "ba23b73fe24414b3920aaaed617d9cce11e2bf89",
-   "text": "镜子",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1017,
-   "kind": "pack",
-   "lesson": "pack-self-15"
   },
   "247bb73944495877b225ef8e899eeeac2e030250": {
    "key": "247bb73944495877b225ef8e899eeeac2e030250",
@@ -8509,265 +8659,1635 @@
    "duration_ms": 1052,
    "kind": "tone"
   },
-  "a7f54dda6229a8afd92e74a07880c7c6c1bf95f6": {
-   "key": "a7f54dda6229a8afd92e74a07880c7c6c1bf95f6",
-   "sha1": "55f5520f633285089d85c69746974f56289b4914",
-   "text": "是，明天星期二！",
+  "0815f351d706453da391f47244de36567a3680d7": {
+   "key": "0815f351d706453da391f47244de36567a3680d7",
+   "sha1": "1dcad7b7b9d26bc1a9cd638651e247ccf31ca6ad",
+   "text": "介绍",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 2197,
-   "kind": "line",
-   "lesson": "L05a"
+   "duration_ms": 1088,
+   "kind": "word",
+   "lesson": "L03a"
   },
-  "771dd1f97467e1580c02b727edebdc42dd29a6e8": {
-   "key": "771dd1f97467e1580c02b727edebdc42dd29a6e8",
-   "sha1": "7d09beec1a099403237a1f54a42c4d4ee2a3211b",
-   "text": "我想妈妈！",
+  "de527c40537e16947f274c928598e6241c6f5563": {
+   "key": "de527c40537e16947f274c928598e6241c6f5563",
+   "sha1": "fefc5427207f493e3d03fa1906d9a21cf6efcda0",
+   "text": "笑",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1379,
-   "kind": "line",
+   "duration_ms": 896,
+   "kind": "word",
+   "lesson": "L02b"
+  },
+  "bfae2e70b3e3371ff545a8396dc3b8f7de712cf0": {
+   "key": "bfae2e70b3e3371ff545a8396dc3b8f7de712cf0",
+   "sha1": "a3be655559e9e3903a15d8c5d1bb7baf03b9ace2",
+   "text": "生气",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1160,
+   "kind": "word",
+   "lesson": "L02b"
+  },
+  "ddeb6183709403f4b002e89de1408f1cf213ec83": {
+   "key": "ddeb6183709403f4b002e89de1408f1cf213ec83",
+   "sha1": "023531f31b4f589f0b546de179701968a829eaef",
+   "text": "帮",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L02b"
+  },
+  "695fcba69d7ff6b21dd0be6b646141eadd4ced81": {
+   "key": "695fcba69d7ff6b21dd0be6b646141eadd4ced81",
+   "sha1": "2d5b11f88fb48ca59b614a9650391a96a07d451a",
+   "text": "老",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L03a"
+  },
+  "796662659ab22945fd4cc2d4e22415b48c0010d0": {
+   "key": "796662659ab22945fd4cc2d4e22415b48c0010d0",
+   "sha1": "8e3f8fab0c5eea585c1ddef1106dbf45cfbda8ec",
+   "text": "万",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L04d"
+  },
+  "d3c7a0358205a1a51c114abc6bbedcaa717e2aad": {
+   "key": "d3c7a0358205a1a51c114abc6bbedcaa717e2aad",
+   "sha1": "a0814322af5b151067f449cd3a18af71bfd7c01e",
+   "text": "面",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L03b"
+  },
+  "21cfc28f1c5680a9c9717ee2983a27da1519ef73": {
+   "key": "21cfc28f1c5680a9c9717ee2983a27da1519ef73",
+   "sha1": "aa6c8e3fd3a5408b784ebe660ecb69a122be02c8",
+   "text": "从",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1053,
+   "kind": "word",
+   "lesson": "L03c"
+  },
+  "afb1af2f17b3b31ab7e4e4368f9e04713caf3727": {
+   "key": "afb1af2f17b3b31ab7e4e4368f9e04713caf3727",
+   "sha1": "b4950260913e81bd8790ba6a74d38cfd4b361474",
+   "text": "门",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L04a"
+  },
+  "f8ea946399b8fb9ed3fbec645722cf18b958c918": {
+   "key": "f8ea946399b8fb9ed3fbec645722cf18b958c918",
+   "sha1": "e6cbab0759203253bc7c3115e8aa019995f4c618",
+   "text": "次",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L04e"
+  },
+  "0f1cb6494aff15f504ac02754c3fa94ef8388cea": {
+   "key": "0f1cb6494aff15f504ac02754c3fa94ef8388cea",
+   "sha1": "8fdcece260b1e7f1f7966d6ed9091c03a4ff9736",
+   "text": "告诉",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1046,
+   "kind": "word",
    "lesson": "L06a"
   },
-  "d987eb9554a493b90c1788082912623251b3ca6d": {
-   "key": "d987eb9554a493b90c1788082912623251b3ca6d",
-   "sha1": "eaa46c9e0485622ad6f57cbe6b296e3276c00f4d",
-   "text": "你有电视吗？你有电脑吗？",
+  "c3c1ab2731d20a5bdab2c48baf2b8a75b5b6ec55": {
+   "key": "c3c1ab2731d20a5bdab2c48baf2b8a75b5b6ec55",
+   "sha1": "22b7abbfc0ddfc59153fc627581fc08c2c003476",
+   "text": "过",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 3167,
-   "kind": "line",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L06a"
+  },
+  "daec24bb070794b649c3b79cff0943f2174308f2": {
+   "key": "daec24bb070794b649c3b79cff0943f2174308f2",
+   "sha1": "16b4931c7071807fbb9e5245015b3d9cea159a5f",
+   "text": "一会儿",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1010,
+   "kind": "word",
+   "lesson": "L07a"
+  },
+  "caebef2a45098c4336fe5eeadcc1601d89c9a05a": {
+   "key": "caebef2a45098c4336fe5eeadcc1601d89c9a05a",
+   "sha1": "38516c4145764a2afd9a4f0c8319d137d84219e0",
+   "text": "打",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L06a"
+  },
+  "850d4769e0d550646fe53277f247dd0c5ef8693c": {
+   "key": "850d4769e0d550646fe53277f247dd0c5ef8693c",
+   "sha1": "0cb8c770d0dce45e99a3f46e3f0d1c866080d41d",
+   "text": "用",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
    "lesson": "L06b"
   },
-  "0e44f04a6245e2404ad109dddf4c87bfb8efaf8a": {
-   "key": "0e44f04a6245e2404ad109dddf4c87bfb8efaf8a",
-   "sha1": "5cb5c775bc9a9ed709b6c5fe714d74c6a627f948",
-   "text": "是！我们说话吧！",
+  "e9bea828cc01ae025e3a21d66972e6ae786f8ae5": {
+   "key": "e9bea828cc01ae025e3a21d66972e6ae786f8ae5",
+   "sha1": "113af6aa7dc9340916e25edb21de66c135711427",
+   "text": "等",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 2551,
-   "kind": "line",
-   "lesson": "L05c"
-  },
-  "314b5903b1c8ef529e1c44ba71bfb14128a2732a": {
-   "key": "314b5903b1c8ef529e1c44ba71bfb14128a2732a",
-   "sha1": "1e8e2ed7c1c6730375d72cecda1fed448e667810",
-   "text": "明天星期二？",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 1752,
-   "kind": "line",
-   "lesson": "L05a"
-  },
-  "265cb383e82cf747de764b39d4c9fb0158691741": {
-   "key": "265cb383e82cf747de764b39d4c9fb0158691741",
-   "sha1": "01a2ac169dcce3447c4578b6754884b88f933d34",
-   "text": "我有事！",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 1039,
-   "kind": "line",
-   "lesson": "L06c"
-  },
-  "07e73599ffb097d1f672007949a4434f324b24d9": {
-   "key": "07e73599ffb097d1f672007949a4434f324b24d9",
-   "sha1": "d00975d4eb726588d3edd39f4d8fd4626a2f4f70",
-   "text": "我们唱歌吧！",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1752,
-   "kind": "line",
-   "lesson": "L06c"
-  },
-  "6bd45c32c39abcb80800e0f6751291f3940b26a2": {
-   "key": "6bd45c32c39abcb80800e0f6751291f3940b26a2",
-   "sha1": "3be7a4bf0a8bb9b706d85533965e48a310bc00b4",
-   "text": "我有电视，有电脑！",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 2352,
-   "kind": "line",
+   "duration_ms": 1052,
+   "kind": "word",
    "lesson": "L06b"
   },
-  "b16de8d75a706c308006432a7e2cb06faffb9a04": {
-   "key": "b16de8d75a706c308006432a7e2cb06faffb9a04",
-   "sha1": "47ce77e892ed1699c98dd7714bc01f0b4e28a500",
-   "text": "早上好！",
+  "31733e8b1974a175c1f6fe7f962ed3febb61ef31": {
+   "key": "31733e8b1974a175c1f6fe7f962ed3febb61ef31",
+   "sha1": "70d706ae7dc5aaa15429c0b5c96b7e617a69b7d8",
+   "text": "钟",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1187,
-   "kind": "line",
+   "duration_ms": 1052,
+   "kind": "word",
    "lesson": "L07b"
   },
-  "fe4c5b0da7dd3e2b8b89597e409d011d286f259b": {
-   "key": "fe4c5b0da7dd3e2b8b89597e409d011d286f259b",
-   "sha1": "0ea7dc57afcea27cb956006e33bcc584d217820e",
-   "text": "好，我唱歌！",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 1834,
-   "kind": "line",
-   "lesson": "L06c"
-  },
-  "2b2e23e354453eef3a526bbfcb384fa9f7d431f0": {
-   "key": "2b2e23e354453eef3a526bbfcb384fa9f7d431f0",
-   "sha1": "fdb77dc890b79e080be8c4fb516e561870b0f3b9",
-   "text": "我在学校，我上课！",
+  "a4252ca502b2794e0c78b3d7caf9c4d2bc5b4aac": {
+   "key": "a4252ca502b2794e0c78b3d7caf9c4d2bc5b4aac",
+   "sha1": "e31b3cfcc762ff55722aa5a293d4b4e658022880",
+   "text": "起",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 2324,
-   "kind": "line",
-   "lesson": "L09a"
+   "duration_ms": 903,
+   "kind": "word",
+   "lesson": "L07d"
   },
-  "24469544ac78295cce2821f6838c9f75eb5006d1": {
-   "key": "24469544ac78295cce2821f6838c9f75eb5006d1",
-   "sha1": "91fa9b4945fc8bc85b51e1960d6a2875ea795bd8",
-   "text": "我有房间，有桌子椅子！",
+  "0c77e11a410165d01289e54706d992e78d6a82d0": {
+   "key": "0c77e11a410165d01289e54706d992e78d6a82d0",
+   "sha1": "1cd60704d014cde598e4185b743d16c5c72e20f3",
+   "text": "差",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L07a"
+  },
+  "4ebca32882f84e862e0b3903ae332be97c43bbf9": {
+   "key": "4ebca32882f84e862e0b3903ae332be97c43bbf9",
+   "sha1": "fdd77edc0d8e6a76a6adc2e2a5599194a7f58fcf",
+   "text": "楼",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L08c"
+  },
+  "94932373fce957feadc2a3755e32ab2048c72637": {
+   "key": "94932373fce957feadc2a3755e32ab2048c72637",
+   "sha1": "70d706ae7dc5aaa15429c0b5c96b7e617a69b7d8",
+   "text": "中",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L07b"
+  },
+  "4a4a0ddfe7c5f0e6b6c0a2dc5b3e0a61380f7dff": {
+   "key": "4a4a0ddfe7c5f0e6b6c0a2dc5b3e0a61380f7dff",
+   "sha1": "9a4446118f030d72a3bf413c3fdca1732a3ddbed",
+   "text": "左",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L08b"
+  },
+  "8605655ec291876c18b19150129cfc292c846f05": {
+   "key": "8605655ec291876c18b19150129cfc292c846f05",
+   "sha1": "fe6db9ee88a7a774f91a28ddde86e5d18a14807b",
+   "text": "右",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L08b"
+  },
+  "1dc4dfced1126b10b65900ee02201cf1a8effdbd": {
+   "key": "1dc4dfced1126b10b65900ee02201cf1a8effdbd",
+   "sha1": "1881aab8dbcbb4c44dd5abaf7d43c7a2164e0942",
+   "text": "试",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 886,
+   "kind": "word",
+   "lesson": "L09c"
+  },
+  "7558d326cbda1a756a3d2ae5cd6601dcb2df85b2": {
+   "key": "7558d326cbda1a756a3d2ae5cd6601dcb2df85b2",
+   "sha1": "100ae1dc66a0e7003720aec359b7aa42f95e2006",
+   "text": "白",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1053,
+   "kind": "word",
+   "lesson": "L10b"
+  },
+  "c9efbed7e8ac9e3824bb613f9736477b713423ae": {
+   "key": "c9efbed7e8ac9e3824bb613f9736477b713423ae",
+   "sha1": "26cbe0b860d1caba090ab833ed7175307136e089",
+   "text": "教",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L09c"
+  },
+  "33a89465f8ec5ee0e6620475a64f3610acf66c09": {
+   "key": "33a89465f8ec5ee0e6620475a64f3610acf66c09",
+   "sha1": "dc060ab17c533d1902383b1d195b525720055496",
+   "text": "床",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L08d"
+  },
+  "602b08bd13dcb0111618f9a94f5a478942a7283e": {
+   "key": "602b08bd13dcb0111618f9a94f5a478942a7283e",
+   "sha1": "519142f27ebfd2a78c0507699326dcf5c179702a",
+   "text": "香蕉",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1105,
+   "kind": "word",
+   "lesson": "L10b"
+  },
+  "bf706f42baccf26502ca73b1a3cd5ec08fe256bc": {
+   "key": "bf706f42baccf26502ca73b1a3cd5ec08fe256bc",
+   "sha1": "b45d5bcbaa036e16956d85b96cefca08fec04d48",
+   "text": "他比我高",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1336,
+   "kind": "title",
+   "lesson": "L10e"
+  },
+  "52e13a56380f60b83f19d302e8d5aa60d31b406a": {
+   "key": "52e13a56380f60b83f19d302e8d5aa60d31b406a",
+   "sha1": "e1a6de6c899cc614ae11c971a7afbfc40fa9e4af",
+   "text": "比",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10e"
+  },
+  "6e57b358cec2df4839489ad5c7027c70fdd3c927": {
+   "key": "6e57b358cec2df4839489ad5c7027c70fdd3c927",
+   "sha1": "acac5bf97ee39cb96d28f261b918f1b2f5d1f8dd",
+   "text": "高",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10e"
+  },
+  "5dc5dc356b2d91566f88e8ee61ac9ccfc678ef9b": {
+   "key": "5dc5dc356b2d91566f88e8ee61ac9ccfc678ef9b",
+   "sha1": "425bad4d07dcdd9e0bfa5fc10b95887c63a0bcbe",
+   "text": "快",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10e"
+  },
+  "26a19861d5ea40a039c3682098dc3dc4ee74f4e7": {
+   "key": "26a19861d5ea40a039c3682098dc3dc4ee74f4e7",
+   "sha1": "43b566f28b393445538ab7e5207e6a546372f841",
+   "text": "干净",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1058,
+   "kind": "word",
+   "lesson": "L10e"
+  },
+  "44974ec8f43463b5f6fa962eb52effe48e3b2ead": {
+   "key": "44974ec8f43463b5f6fa962eb52effe48e3b2ead",
+   "sha1": "ed83a2cd62b7887a8d4c442bd5414b9940a6842f",
+   "text": "远",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10e"
+  },
+  "5f46c30f7739d25268b69b677bd69f3fcc12b4e9": {
+   "key": "5f46c30f7739d25268b69b677bd69f3fcc12b4e9",
+   "sha1": "40c1f6be2e7d13a3ba416ab72a27da815f1bd574",
+   "text": "样",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10e"
+  },
+  "36b3e1f1be7be88679153252e181baa573b32b14": {
+   "key": "36b3e1f1be7be88679153252e181baa573b32b14",
+   "sha1": "bb0b015408d449111e3ffe430e9ad217da3f6da1",
+   "text": "慢",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10e"
+  },
+  "2db3725f0507480eda2ad0e5cdaef4a6ba6ac8e8": {
+   "key": "2db3725f0507480eda2ad0e5cdaef4a6ba6ac8e8",
+   "sha1": "c1fbf6e0038f6c6ba80d4c49ca4e8f2348b093b8",
+   "text": "比新的慢！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1336,
+   "kind": "si",
+   "lesson": "L10e"
+  },
+  "aa92cacb075e1db989182da9d31efc43a3254cce": {
+   "key": "aa92cacb075e1db989182da9d31efc43a3254cce",
+   "sha1": "de2c0b417c02c633bddd16497b2f7b9438529a37",
+   "text": "你好，你的手机什么样？",
    "voice": "B",
    "engine": "edge:zh-CN-YunxiNeural",
    "duration_ms": 2952,
    "kind": "line",
-   "lesson": "L08d"
+   "lesson": "L10e"
   },
-  "fca512d35fc4e2767b9e510cbd10ea1c4ffdc2f2": {
-   "key": "fca512d35fc4e2767b9e510cbd10ea1c4ffdc2f2",
-   "sha1": "7e1b50c89d75af5e526525cca108d89acc1c81e5",
-   "text": "不是，你能在这里吗？",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 2652,
-   "kind": "line",
-   "lesson": "L08d"
-  },
-  "2222a87f2984d7c98f7f7bde2109596182411f84": {
-   "key": "2222a87f2984d7c98f7f7bde2109596182411f84",
-   "sha1": "805d53b5850c185a8f61920c0e9bbad51759c34d",
-   "text": "不是，我是小学生，我有书！",
+  "2fb6d4f538f92f40c288060a221392c9d5fc10c2": {
+   "key": "2fb6d4f538f92f40c288060a221392c9d5fc10c2",
+   "sha1": "69a6b5acf22a6b4d1d8048deabb55fda54a21945",
+   "text": "我的手机很慢！",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 3249,
+   "duration_ms": 2052,
    "kind": "line",
-   "lesson": "L09a"
+   "lesson": "L10e"
   },
-  "879c0dac82d61f81178ddd75f5fac0b3ed8b5e93": {
-   "key": "879c0dac82d61f81178ddd75f5fac0b3ed8b5e93",
-   "sha1": "fd5d24fa69b833b52d2338684e8d9ad1eafd3dcd",
-   "text": "是，学校里有学生！",
+  "7fb882c24e52e44fd72ffe4780724ac8141783cb": {
+   "key": "7fb882c24e52e44fd72ffe4780724ac8141783cb",
+   "sha1": "05252ecfc8bde93f99cab9ea739a819cfd24ad4b",
+   "text": "坏",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 2412,
-   "kind": "line",
-   "lesson": "L09a"
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10e"
   },
-  "f1beddeb9fab3a336aa81ccc16dd19dc8f18a871": {
-   "key": "f1beddeb9fab3a336aa81ccc16dd19dc8f18a871",
-   "sha1": "552ec853913141bf87c5f8c21d28a67e340522b2",
-   "text": "我早上上班！",
+  "11ed6e2642056cb8bc6c59586a53afcc410fd1f6": {
+   "key": "11ed6e2642056cb8bc6c59586a53afcc410fd1f6",
+   "sha1": "c4ac192d2f3ef7c522aeb541ad23124e56ac5fd8",
+   "text": "是，他的手机很快！",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1752,
+   "duration_ms": 2346,
    "kind": "line",
-   "lesson": "L07c"
+   "lesson": "L10e"
   },
-  "43154c914b2d51e827649a9ec3ff9a275c79b731": {
-   "key": "43154c914b2d51e827649a9ec3ff9a275c79b731",
-   "sha1": "fe0ca4da710ba713b0e156162ab5455539e22ec2",
-   "text": "是，我看见老师！",
-   "voice": "A",
-   "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 2185,
-   "kind": "line",
-   "lesson": "L09c"
-  },
-  "3a62d1e5ac21470a88551dbd6aade83481c88abc": {
-   "key": "3a62d1e5ac21470a88551dbd6aade83481c88abc",
-   "sha1": "f3fbfa8c5bd16cb60890db9749bb5b2351f151b1",
-   "text": "你有课吗？你看见老师吗？",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 3226,
-   "kind": "line",
-   "lesson": "L09c"
-  },
-  "af286cc76c3b2c8bc01ecb5d1eef91d9ba3db91b": {
-   "key": "af286cc76c3b2c8bc01ecb5d1eef91d9ba3db91b",
-   "sha1": "1ca6be27c0313d5c331ac19551b9e37d37c10bbd",
-   "text": "你想买多少本书？",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 2352,
-   "kind": "line",
-   "lesson": "L10b"
-  },
-  "c65f66fab244711145261d2514f33c76a4963a98": {
-   "key": "c65f66fab244711145261d2514f33c76a4963a98",
-   "sha1": "cb9526a3bc52da6c8a4630269d99657db1f6d41f",
-   "text": "你什么时候下课？",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 2352,
-   "kind": "line",
-   "lesson": "L09a"
-  },
-  "4e6238480e998f569d54341f5ec0bd588de36244": {
-   "key": "4e6238480e998f569d54341f5ec0bd588de36244",
-   "sha1": "856ae5c46a398414ed3f808ba333bb88f2fc2e42",
-   "text": "它小吗？",
-   "voice": "B",
-   "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 1147,
-   "kind": "line",
-   "lesson": "L10c"
-  },
-  "9570b81f4bf4879edd288dc2137d9dec18e30cfe": {
-   "key": "9570b81f4bf4879edd288dc2137d9dec18e30cfe",
-   "sha1": "cb74ade852de503cda0092320d2845c3e24128b8",
-   "text": "衣服怎么样？",
+  "c16cd9b9d4025df469652c3424c0d9d63608b581": {
+   "key": "c16cd9b9d4025df469652c3424c0d9d63608b581",
+   "sha1": "7007912904b875a58e77a669efd42b871e868a78",
+   "text": "他比我高吗？",
    "voice": "B",
    "engine": "edge:zh-CN-YunxiNeural",
    "duration_ms": 1752,
    "kind": "line",
-   "lesson": "L10b"
+   "lesson": "L10e"
   },
-  "43294e69945685cccbaf340dd663cad2c3073291": {
-   "key": "43294e69945685cccbaf340dd663cad2c3073291",
-   "sha1": "2fc9a5daef5574a0308868baf132fc2b0d9b63c8",
-   "text": "歌好听吗？",
+  "90c81ab31bed256ee369b9f140938506a56edc7f": {
+   "key": "90c81ab31bed256ee369b9f140938506a56edc7f",
+   "sha1": "da44927188773aef4a2ddc5ed63bdc2784d3fe2a",
+   "text": "比什么慢？",
    "voice": "B",
    "engine": "edge:zh-CN-YunxiNeural",
    "duration_ms": 1452,
    "kind": "line",
-   "lesson": "L10c"
+   "lesson": "L10e"
   },
-  "ac0d88e27991b710df9007ac26006f5e245e6bd8": {
-   "key": "ac0d88e27991b710df9007ac26006f5e245e6bd8",
-   "sha1": "339cd6a12ab98e33b415373cb8c35ecc690d2b96",
-   "text": "好，你买这个吧！",
+  "0e2de29c40e23cccd130fd4988c8ea6723b9ffad": {
+   "key": "0e2de29c40e23cccd130fd4988c8ea6723b9ffad",
+   "sha1": "080686ec5ff224e4e4077f948d90d930ed71bd4a",
+   "text": "是，我哥哥比你高！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2255,
+   "kind": "line",
+   "lesson": "L10e"
+  },
+  "234100f20330cbfdc55e13450ef1ceb16b65f916": {
+   "key": "234100f20330cbfdc55e13450ef1ceb16b65f916",
+   "sha1": "de98a3b4fce1b754b87b3e6e785b1cf0798ec746",
+   "text": "真的？",
    "voice": "B",
    "engine": "edge:zh-CN-YunxiNeural",
-   "duration_ms": 2075,
+   "duration_ms": 1053,
    "kind": "line",
-   "lesson": "L10c"
+   "lesson": "L10e"
   },
-  "8567aa08ecf2b02c63d9c2c34b2e1d27249e8165": {
-   "key": "8567aa08ecf2b02c63d9c2c34b2e1d27249e8165",
-   "sha1": "f3d3a57411414abd49c4ff6ae9198aa15b66c0cd",
-   "text": "是，小，好看，好玩儿！",
+  "1c4a291a6c82652f681dde4c1ff8f8d30c6ccd82": {
+   "key": "1c4a291a6c82652f681dde4c1ff8f8d30c6ccd82",
+   "sha1": "a7c7306669d44c804384f41aba8704659d4642be",
+   "text": "他的家很远，很干净！",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2506,
+   "kind": "line",
+   "lesson": "L10e"
+  },
+  "e1b00f05a6a103bbde5f4d9856d0540549e23a74": {
+   "key": "e1b00f05a6a103bbde5f4d9856d0540549e23a74",
+   "sha1": "f66830a8371fc865f5375287a03363d262b3dd2f",
+   "text": "这个最重要",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 2802,
-   "kind": "line",
-   "lesson": "L10c"
+   "duration_ms": 1752,
+   "kind": "title",
+   "lesson": "L10f"
   },
-  "a9fc5d4820e9ab1a2452f32751d4eef37005398e": {
-   "key": "a9fc5d4820e9ab1a2452f32751d4eef37005398e",
-   "sha1": "6af6d7c07fb7be58c09fd96b3cc5e658ba702755",
-   "text": "哪些苹果有？",
+  "934132e83abf80ac49c76376a5d3a9c4439cf123": {
+   "key": "934132e83abf80ac49c76376a5d3a9c4439cf123",
+   "sha1": "99b4624696a1ddd6f6809cc700a940a63f0f0388",
+   "text": "好，我的手机没有坏！",
    "voice": "A",
    "engine": "edge:zh-CN-XiaoxiaoNeural",
-   "duration_ms": 1617,
+   "duration_ms": 2652,
    "kind": "line",
-   "lesson": "L10d"
+   "lesson": "L10e"
+  },
+  "a30819167b9aa29d6e3dfad7ae39af2eca28506f": {
+   "key": "a30819167b9aa29d6e3dfad7ae39af2eca28506f",
+   "sha1": "f95f8a40d3876b03329c22570a9e6811d6b4de88",
+   "text": "重要",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1022,
+   "kind": "word",
+   "lesson": "L10f"
+  },
+  "9b0effdfca3c53bebf4f007ff3e8c47747d870b0": {
+   "key": "9b0effdfca3c53bebf4f007ff3e8c47747d870b0",
+   "sha1": "d4ce31eafdb9e7c6e65c3cf42c51de544ec91650",
+   "text": "最",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10f"
+  },
+  "1bcc683b43b4a89a1e80dd675cfee653b561acc3": {
+   "key": "1bcc683b43b4a89a1e80dd675cfee653b561acc3",
+   "sha1": "5e26eb505cd157dbeea1cefbeea2116a9d953510",
+   "text": "难",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10f"
+  },
+  "22b35fcf658684c57c9f14e6b6746d707cab7a84": {
+   "key": "22b35fcf658684c57c9f14e6b6746d707cab7a84",
+   "sha1": "4db93b7671de16fada701e51226f3d02daaaee6b",
+   "text": "明白",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1046,
+   "kind": "word",
+   "lesson": "L10f"
+  },
+  "de1677d9da094da7b47d6deb4523f6c6242a1f4e": {
+   "key": "de1677d9da094da7b47d6deb4523f6c6242a1f4e",
+   "sha1": "ec653d083c28d387453be468c45c6ed668fc043c",
+   "text": "是，我在大学学习汉语。",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2831,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "a001a57ecb9586d0e9ca8463e9fb9d0153b94365": {
+   "key": "a001a57ecb9586d0e9ca8463e9fb9d0153b94365",
+   "sha1": "91b97fa3861b240e6c24cdd42db48864d256a364",
+   "text": "汉语难吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1452,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "c0bb36e244c99e5471c3f329085f92718bcd3bab": {
+   "key": "c0bb36e244c99e5471c3f329085f92718bcd3bab",
+   "sha1": "55197f63cc64d7eff6ce1c2a16aeb6738e44fd9e",
+   "text": "这个最重要！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1752,
+   "kind": "si",
+   "lesson": "L10f"
+  },
+  "dbc71907014687c0893e3295d3e5b51bc9121e24": {
+   "key": "dbc71907014687c0893e3295d3e5b51bc9121e24",
+   "sha1": "53218e682e6355a6d6107ed15ef861136b690a04",
+   "text": "是，汉语很难！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1997,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "abbef473bd0137a998bd54402041f315c41f5df0": {
+   "key": "abbef473bd0137a998bd54402041f315c41f5df0",
+   "sha1": "3cbb81226d58bd6b5f71eedf3680728db51b2c24",
+   "text": "你好，你学习汉语吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2652,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "da8d7794fb2fb95b6a0576e5d32fc7bf86d10d26": {
+   "key": "da8d7794fb2fb95b6a0576e5d32fc7bf86d10d26",
+   "sha1": "c5605fd6cbf4fc181efae637edaf49922dc013b9",
+   "text": "是，但学习很重要！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2395,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "d6c016590c31d30df17d645ec1f6b78d5db44d52": {
+   "key": "d6c016590c31d30df17d645ec1f6b78d5db44d52",
+   "sha1": "f4f57589799e74825a30fa17782831d0bd5772d6",
+   "text": "考试呢？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1141,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "98a8e318ea7a8815497ec78fc617f9dad5402051": {
+   "key": "98a8e318ea7a8815497ec78fc617f9dad5402051",
+   "sha1": "79170f781f3e9e4292225c3d2a3482831ce649de",
+   "text": "你明白吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1452,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "f31de142a78dec22fae2fe6b300b5b459a56a3f0": {
+   "key": "f31de142a78dec22fae2fe6b300b5b459a56a3f0",
+   "sha1": "bc7a07874fce3756bd2d271ee4e578655675cd4b",
+   "text": "这个更好",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1415,
+   "kind": "title",
+   "lesson": "L10g"
+  },
+  "adc91ff1911fd9aa10fda2973e81a09aa93b166d": {
+   "key": "adc91ff1911fd9aa10fda2973e81a09aa93b166d",
+   "sha1": "abae05088ef1cf1ed47f12541f297c15e5687087",
+   "text": "是，我认真学，汉语很好！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 3044,
+   "kind": "line",
+   "lesson": "L10f"
+  },
+  "e1e1bf41821ff2e0bb9583217c62dddfdf489f05": {
+   "key": "e1e1bf41821ff2e0bb9583217c62dddfdf489f05",
+   "sha1": "47e08d2f4441a2bdb9efeb1b9a23e39d9b2113dc",
+   "text": "是，我想买小房间。",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2436,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "77b5513dc8951b77bff31042b6989e93cb4068cf": {
+   "key": "77b5513dc8951b77bff31042b6989e93cb4068cf",
+   "sha1": "60dbfc43ca937ec4c9296132718c342d369aebe5",
+   "text": "这个更好！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1386,
+   "kind": "si",
+   "lesson": "L10g"
+  },
+  "737d350c89bf34b7ca662e7aa08a3367691bf308": {
+   "key": "737d350c89bf34b7ca662e7aa08a3367691bf308",
+   "sha1": "06fab299fdf64745941ec2c6e0239e2d31c2b8f9",
+   "text": "你好，你想买房间吗？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2652,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "43cd5f3753a4b9fc4b127178f1febb63764f3b4d": {
+   "key": "43cd5f3753a4b9fc4b127178f1febb63764f3b4d",
+   "sha1": "7a3b79c387acc17d5fce854513b02f55349c5003",
+   "text": "更",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L10g"
+  },
+  "688ad260c419f3fcc9bc47aabbf8d290ebfe5f56": {
+   "key": "688ad260c419f3fcc9bc47aabbf8d290ebfe5f56",
+   "sha1": "e7ff1db741b5f8e581cfa5806b7f0c3cfdafcf4d",
+   "text": "大，漂亮！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1627,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "bc922bfe7ce8900319de5e33593ebad8fc454588": {
+   "key": "bc922bfe7ce8900319de5e33593ebad8fc454588",
+   "sha1": "10afcd40aede876ad8618619b37427b27e3ac615",
+   "text": "这个房间怎么样？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2352,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "1075a15199103aed70cabf7e98631a0d1790cbea": {
+   "key": "1075a15199103aed70cabf7e98631a0d1790cbea",
+   "sha1": "1f63311f9d201517da862c197a6d31d8995cae1b",
+   "text": "是，这个更好！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 2001,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "6db45ba703c71964d809f2cd32a25b585d2497a9": {
+   "key": "6db45ba703c71964d809f2cd32a25b585d2497a9",
+   "sha1": "7b0b870155255e03fd5a246158c3dc18183eff8e",
+   "text": "那个小，便宜！",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1988,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "a1d97ecd841b1f78bc3091cf974bc180d6205d45": {
+   "key": "a1d97ecd841b1f78bc3091cf974bc180d6205d45",
+   "sha1": "3a344bc0f138b602bea00f1e0a1af0ca74dd77c8",
+   "text": "错",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 884,
+   "kind": "word",
+   "lesson": "L11a"
+  },
+  "f939c58d68ae579960f34893890a7a19d6c7dba9": {
+   "key": "f939c58d68ae579960f34893890a7a19d6c7dba9",
+   "sha1": "74bdc73cb775cfc0b98475a5c7718a27878fa706",
+   "text": "着",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L11b"
+  },
+  "102591316264f83d16e70d6950ee4ba967772752": {
+   "key": "102591316264f83d16e70d6950ee4ba967772752",
+   "sha1": "4a9684d85aad0e2793e1a88b68e1446d27aeda30",
+   "text": "那个房间呢？",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 1752,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "36a318eea3d89d5e81caabb01ce9c2a964b55c37": {
+   "key": "36a318eea3d89d5e81caabb01ce9c2a964b55c37",
+   "sha1": "febfaeacfd496c0516afc0f66b9fd61da109e066",
+   "text": "好，我们买这个吧！",
+   "voice": "B",
+   "engine": "edge:zh-CN-YunxiNeural",
+   "duration_ms": 2353,
+   "kind": "line",
+   "lesson": "L10g"
+  },
+  "752121425f77ac9c6325618b049d131b773cb77a": {
+   "key": "752121425f77ac9c6325618b049d131b773cb77a",
+   "sha1": "fe6db9ee88a7a774f91a28ddde86e5d18a14807b",
+   "text": "又",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L11c"
+  },
+  "63ffee7ee03ad0bbc7747f4408aaf942e7ef1c3b": {
+   "key": "63ffee7ee03ad0bbc7747f4408aaf942e7ef1c3b",
+   "sha1": "231f18555d2d3e7b9fb629be645821c3ea53dfcb",
+   "text": "气",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 891,
+   "kind": "word",
+   "lesson": "L12b"
+  },
+  "99886e31a9fae639baf068f13b39e087db54e7f3": {
+   "key": "99886e31a9fae639baf068f13b39e087db54e7f3",
+   "sha1": "57a989925c76d0fc2dc8f067c1eb0f652290a838",
+   "text": "舒服",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1147,
+   "kind": "word",
+   "lesson": "L12a"
+  },
+  "be8899a7857365b442f56ddd9a850dcb53b0fa18": {
+   "key": "be8899a7857365b442f56ddd9a850dcb53b0fa18",
+   "sha1": "4092f3dbd7abc79a40b9283b21bccd8d5efca42a",
+   "text": "关",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L11c"
+  },
+  "e472fb6ede0baac6249a621e61ac33a57b9a8c8b": {
+   "key": "e472fb6ede0baac6249a621e61ac33a57b9a8c8b",
+   "sha1": "dfdc7eee5af8c6f74cec8fe338d8a40b6f584105",
+   "text": "累",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L12c"
+  },
+  "9ef1fbd4545b04812e1dfae240e662f063cc5f8d": {
+   "key": "9ef1fbd4545b04812e1dfae240e662f063cc5f8d",
+   "sha1": "be48175edba34d3af80ec1b1d9af4d0157c7772f",
+   "text": "饿",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L12c"
+  },
+  "fe2d45c8a55733673d387482e236ca6931e5cb1f": {
+   "key": "fe2d45c8a55733673d387482e236ca6931e5cb1f",
+   "sha1": "61674f6145379663b959416a6f97f378cc11450e",
+   "text": "渴",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L12c"
+  },
+  "66d37afc2178871795823bc29e1bfd6e916bbfb7": {
+   "key": "66d37afc2178871795823bc29e1bfd6e916bbfb7",
+   "sha1": "903ee2aecbd76a459170e9ee96d8643bcd2a2844",
+   "text": "肉",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L13b"
+  },
+  "a33ead040dbe31076cc21d80a32eb9d60e369cae": {
+   "key": "a33ead040dbe31076cc21d80a32eb9d60e369cae",
+   "sha1": "e6731558c4bbca39d826cf81d682c7cd63dd8dd7",
+   "text": "别",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L13b"
+  },
+  "66e2bde84805c816b0fb67466f73e2a689f9da99": {
+   "key": "66e2bde84805c816b0fb67466f73e2a689f9da99",
+   "sha1": "e689c99fdcffdacbc765949e6a11012c69586638",
+   "text": "放",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L13c"
+  },
+  "270673b23f552df1dd0f9a92a37ea310303636fb": {
+   "key": "270673b23f552df1dd0f9a92a37ea310303636fb",
+   "sha1": "0bea0e149dbc41bc0c3e22bdd76fee8dc98e521f",
+   "text": "手",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 904,
+   "kind": "word",
+   "lesson": "L13c"
+  },
+  "9a7fa67cdc756cd2c07e5e0d9cb5d17b01716037": {
+   "key": "9a7fa67cdc756cd2c07e5e0d9cb5d17b01716037",
+   "sha1": "b7726fd71d8f9836ddebe3942188c9aa10b88c31",
+   "text": "送",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 881,
+   "kind": "word",
+   "lesson": "L13c"
+  },
+  "4d4d62279dcdf0ac1b9ea251c1ff23bc4d020c85": {
+   "key": "4d4d62279dcdf0ac1b9ea251c1ff23bc4d020c85",
+   "sha1": "340acab5b028e23c68587e5b149bec45411031ac",
+   "text": "拿",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L13c"
+  },
+  "2ff2c59bf153f7ed429e663c1934ac3c7725e1bc": {
+   "key": "2ff2c59bf153f7ed429e663c1934ac3c7725e1bc",
+   "sha1": "2e291ff2f828954a8ad3053674801d4ff7c85d90",
+   "text": "步",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L14a"
+  },
+  "6b7e39bc56ba30715127467bbcb58fea160a36f1": {
+   "key": "6b7e39bc56ba30715127467bbcb58fea160a36f1",
+   "sha1": "3661e98f4e2d15bc2375d2d8e9530ccfa7fa99ab",
+   "text": "走",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L14a"
+  },
+  "64a558d2edf8928d21bac37e1c4bece9086362e4": {
+   "key": "64a558d2edf8928d21bac37e1c4bece9086362e4",
+   "sha1": "777e477cb9979edf543c85c9916dd266756bccdf",
+   "text": "跑",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L14a"
+  },
+  "19b8aff592185e61b12448b5d957405150a8800c": {
+   "key": "19b8aff592185e61b12448b5d957405150a8800c",
+   "sha1": "7f35b826aeb64ac6b73c55e76b699a9b0c4eb519",
+   "text": "站",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L14b"
+  },
+  "041a441ca966746d9d38ea17daefe70ef342383f": {
+   "key": "041a441ca966746d9d38ea17daefe70ef342383f",
+   "sha1": "cf2c8d44e7518b8f1cd1006a47ed4076e4bfab15",
+   "text": "出",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L14b"
+  },
+  "51579c2dec3346bf5f193e243366f937938663a6": {
+   "key": "51579c2dec3346bf5f193e243366f937938663a6",
+   "sha1": "52fbea5c14ec5968bba96bf12914fe21e83bc17a",
+   "text": "先",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 908,
+   "kind": "word",
+   "lesson": "L14c"
+  },
+  "d00ba8bf09e8e401b01497ddfca692d3f7877588": {
+   "key": "d00ba8bf09e8e401b01497ddfca692d3f7877588",
+   "sha1": "5295a77642a0419b450908e0e11ba96b3d574874",
+   "text": "就",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L14c"
+  },
+  "b0754f03463819250f66267b000930a42da5e881": {
+   "key": "b0754f03463819250f66267b000930a42da5e881",
+   "sha1": "3d4d857035210a1ac77d211cdf48b8aa3d2b9752",
+   "text": "进",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L14b"
+  },
+  "b11e44eca15fba80feedfc247d88fdec6ae4fab3": {
+   "key": "b11e44eca15fba80feedfc247d88fdec6ae4fab3",
+   "sha1": "8e45611847788fad2aa50d7b2404254389ce440b",
+   "text": "记得",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1003,
+   "kind": "word",
+   "lesson": "L15a"
+  },
+  "cbde1974bbc74cb4d6ab82a90e23c29c0f6c2cda": {
+   "key": "cbde1974bbc74cb4d6ab82a90e23c29c0f6c2cda",
+   "sha1": "3348c1cdff19e6b1d42ce665f0ec3f1a68024c8e",
+   "text": "跟",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "word",
+   "lesson": "L15a"
+  },
+  "f75b94749675f72a73224ae7d22e809cd4914c55": {
+   "key": "f75b94749675f72a73224ae7d22e809cd4914c55",
+   "sha1": "4f3b64cbe4846f6340196745bdb8e79b5c166bc8",
+   "text": "您好",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1000,
+   "kind": "pack",
+   "lesson": "pack-travel-1"
+  },
+  "ae7aae78d8d4bdb0702dfa2688de4dd39e7f06a5": {
+   "key": "ae7aae78d8d4bdb0702dfa2688de4dd39e7f06a5",
+   "sha1": "53acd357c33ecc3ec0f73a25bd233744bc682438",
+   "text": "忘记",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1084,
+   "kind": "word",
+   "lesson": "L15a"
+  },
+  "5df5551d5b7142661153410876eaea8332b28dab": {
+   "key": "5df5551d5b7142661153410876eaea8332b28dab",
+   "sha1": "fde1250d403f97a2a46cb78c3d22ffa5207e22da",
+   "text": "劳驾",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1060,
+   "kind": "pack",
+   "lesson": "pack-travel-1"
+  },
+  "4087b5c6156143c97c7af621e5288f57214d81e8": {
+   "key": "4087b5c6156143c97c7af621e5288f57214d81e8",
+   "sha1": "9bbb55a06712204142005e30e6cf292d082894d2",
+   "text": "请教",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1075,
+   "kind": "pack",
+   "lesson": "pack-work-1"
+  },
+  "9ab6b5ba0a6b9485ebf5988db62f9e5928030315": {
+   "key": "9ab6b5ba0a6b9485ebf5988db62f9e5928030315",
+   "sha1": "4bd043feb66f93bdf3ebb3a2cbd23e2e94337b3a",
+   "text": "辛苦了",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1268,
+   "kind": "pack",
+   "lesson": "pack-work-1"
+  },
+  "22b026ad3f432c3d2bdea08067bd37c16c4133cd": {
+   "key": "22b026ad3f432c3d2bdea08067bd37c16c4133cd",
+   "sha1": "8b4ea7756ef5c5048125cc4e41c2e7cebb4b399d",
+   "text": "打扰了",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1195,
+   "kind": "pack",
+   "lesson": "pack-travel-1"
+  },
+  "65a4c738f0621d37ceebf3ee57f8350017a2de25": {
+   "key": "65a4c738f0621d37ceebf3ee57f8350017a2de25",
+   "sha1": "c6f141692dced11d0db2dd37f0143748058d3b8e",
+   "text": "麻烦",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1071,
+   "kind": "pack",
+   "lesson": "pack-work-1"
+  },
+  "fffb9784bfedb5c5b599297244ab622d74a351fb": {
+   "key": "fffb9784bfedb5c5b599297244ab622d74a351fb",
+   "sha1": "e6b555813c45723e6e83730d54bd49cd0ad9f47b",
+   "text": "回见",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1028,
+   "kind": "pack",
+   "lesson": "pack-study-1"
+  },
+  "cce13c683ecfd10b1757763233bd4b8cc0c4fd13": {
+   "key": "cce13c683ecfd10b1757763233bd4b8cc0c4fd13",
+   "sha1": "25fa52be46478dbf01485c70afc5c2ffe25141ab",
+   "text": "同学好",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1297,
+   "kind": "pack",
+   "lesson": "pack-study-1"
+  },
+  "bef251d9c23c1affcbb66fadd9dd176d60acf2b2": {
+   "key": "bef251d9c23c1affcbb66fadd9dd176d60acf2b2",
+   "sha1": "3af179168c29a71567e22314f4d59219c1d84856",
+   "text": "老师好",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1288,
+   "kind": "pack",
+   "lesson": "pack-study-1"
+  },
+  "af1069fe43866bc5c63e80c76d4a2555074a2266": {
+   "key": "af1069fe43866bc5c63e80c76d4a2555074a2266",
+   "sha1": "bbe7b025d18a43991801691a49959c698fafd425",
+   "text": "抱歉",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1048,
+   "kind": "pack",
+   "lesson": "pack-self-1"
+  },
+  "00afd82476fc57fee208583cbc170480edad461f": {
+   "key": "00afd82476fc57fee208583cbc170480edad461f",
+   "sha1": "dd3acefda1b51a2763b890e79639c8a9edfa886f",
+   "text": "一位",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1012,
+   "kind": "pack",
+   "lesson": "pack-travel-2"
+  },
+  "b9b315e4cc25a50ff512663d9dd767e27ddec705": {
+   "key": "b9b315e4cc25a50ff512663d9dd767e27ddec705",
+   "sha1": "66cb75315ac822d30d968d1b94242997d774a4e5",
+   "text": "多保重",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1185,
+   "kind": "pack",
+   "lesson": "pack-self-1"
+  },
+  "5f766af91fc100f94618a277738d46659aee7922": {
+   "key": "5f766af91fc100f94618a277738d46659aee7922",
+   "sha1": "f92b790a4435cbf25dbab309cf60f6aab5700efd",
+   "text": "见谅",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1060,
+   "kind": "pack",
+   "lesson": "pack-self-1"
+  },
+  "588268736a717372f1f8be18c9b7206bf4676eea": {
+   "key": "588268736a717372f1f8be18c9b7206bf4676eea",
+   "sha1": "af185bd89bd399b4499107ec3d35edeeac6eed93",
+   "text": "两位",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1060,
+   "kind": "pack",
+   "lesson": "pack-travel-2"
+  },
+  "75f556f471d46f7dc9c5ffc71a671df10c6c6285": {
+   "key": "75f556f471d46f7dc9c5ffc71a671df10c6c6285",
+   "sha1": "fa030a432edbb91aabcfeb88a347bd4e2ed59a41",
+   "text": "对方",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1003,
+   "kind": "pack",
+   "lesson": "pack-work-2"
+  },
+  "d4fe9ae1441829f46015cc867c8e1f98bc1749c3": {
+   "key": "d4fe9ae1441829f46015cc867c8e1f98bc1749c3",
+   "sha1": "aea614fb5e016c87bc6c5c3979a7c53633a956fe",
+   "text": "各位",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1011,
+   "kind": "pack",
+   "lesson": "pack-work-2"
+  },
+  "3aa28b832c8816ac3966047218d096f154b0b49a": {
+   "key": "3aa28b832c8816ac3966047218d096f154b0b49a",
+   "sha1": "dcbf514464aa6be462462f2fba48b9d1a718b160",
+   "text": "几位",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1051,
+   "kind": "pack",
+   "lesson": "pack-travel-2"
+  },
+  "291eb8efba312d8c391ce9132aa8e75df04efd6c": {
+   "key": "291eb8efba312d8c391ce9132aa8e75df04efd6c",
+   "sha1": "d3ca8c8fa106bb1942ad20cca451b56f27176c37",
+   "text": "本人",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 986,
+   "kind": "pack",
+   "lesson": "pack-work-2"
+  },
+  "592e7572bd9ab21532402278144c06d289a9fed9": {
+   "key": "592e7572bd9ab21532402278144c06d289a9fed9",
+   "sha1": "1e399531917be4a928ebe3b44c8f2a70b722b4c5",
+   "text": "老师们",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1212,
+   "kind": "pack",
+   "lesson": "pack-study-2"
+  },
+  "3cba8dbb9a145e2f3d5e419cfaa69b2f308a40b2": {
+   "key": "3cba8dbb9a145e2f3d5e419cfaa69b2f308a40b2",
+   "sha1": "33fdb790ab863e7cc332d119b73cd7f57242e943",
+   "text": "学生们",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1265,
+   "kind": "pack",
+   "lesson": "pack-study-2"
+  },
+  "2ccf3f9b4be767efbce9bfe74b786fd5f8f152d9": {
+   "key": "2ccf3f9b4be767efbce9bfe74b786fd5f8f152d9",
+   "sha1": "a5c709e607f4c7ee0d0a5976c479eba3adf71604",
+   "text": "同学们",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1267,
+   "kind": "pack",
+   "lesson": "pack-study-2"
+  },
+  "c1074cc7b4d84fffe3dbd271b4352be6fd36c159": {
+   "key": "c1074cc7b4d84fffe3dbd271b4352be6fd36c159",
+   "sha1": "a78015307378d5ce6468e5b70f41ae90246be357",
+   "text": "大名",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1093,
+   "kind": "pack",
+   "lesson": "pack-self-2"
+  },
+  "201c7cdba80028290aca1354361da507c3752d28": {
+   "key": "201c7cdba80028290aca1354361da507c3752d28",
+   "sha1": "521aa32c0c70affb6587d4f2e9c496bf869f9722",
+   "text": "游客",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1076,
+   "kind": "pack",
+   "lesson": "pack-travel-3"
+  },
+  "85de983dddd16d48c09960bcbd2aab9b247f0bb3": {
+   "key": "85de983dddd16d48c09960bcbd2aab9b247f0bb3",
+   "sha1": "6578257181c9c483178970424e5bbb1ba9a3219d",
+   "text": "称呼",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1067,
+   "kind": "pack",
+   "lesson": "pack-self-2"
+  },
+  "3c6f0e3180fbce6a19022801178da4e545706ee5": {
+   "key": "3c6f0e3180fbce6a19022801178da4e545706ee5",
+   "sha1": "a2c4a9c84cb2845b4e154d260614888d0b64d7a3",
+   "text": "小名",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1088,
+   "kind": "pack",
+   "lesson": "pack-self-2"
+  },
+  "1f54b2310d440f58e19c8b450830b08b8da4b282": {
+   "key": "1f54b2310d440f58e19c8b450830b08b8da4b282",
+   "sha1": "4368d607aeda5f84a41acf8e7b0e55efb128d86e",
+   "text": "旅客",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1075,
+   "kind": "pack",
+   "lesson": "pack-travel-3"
+  },
+  "a73e572757e9053747bc09f0dea9bf597af08f59": {
+   "key": "a73e572757e9053747bc09f0dea9bf597af08f59",
+   "sha1": "5d6c5a574c9b2c81a2d48e0ba780a4950431f4ea",
+   "text": "单位",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1029,
+   "kind": "pack",
+   "lesson": "pack-work-3"
+  },
+  "ae33d8d06d66f125170a943d5fb84c0f2ffa1d48": {
+   "key": "ae33d8d06d66f125170a943d5fb84c0f2ffa1d48",
+   "sha1": "b6daaa57ccff0e662f5eaa14259a62945b0523b0",
+   "text": "职位",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1077,
+   "kind": "pack",
+   "lesson": "pack-work-3"
+  },
+  "29cd37c570b9efb5c38d11b0067565eb8b7fbe63": {
+   "key": "29cd37c570b9efb5c38d11b0067565eb8b7fbe63",
+   "sha1": "3523dd1026b0429ffdd84da71a68c6484b0a5e1d",
+   "text": "国籍",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1076,
+   "kind": "pack",
+   "lesson": "pack-travel-3"
+  },
+  "c14d0a5ee5defbbd54f008f82be3e5afb8640382": {
+   "key": "c14d0a5ee5defbbd54f008f82be3e5afb8640382",
+   "sha1": "605a7f889dc812404c5f12394548c8d37edc23f7",
+   "text": "身份",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1111,
+   "kind": "pack",
+   "lesson": "pack-work-3"
+  },
+  "313cbb692a5a93d2c40638c5ab76745ca85e71f6": {
+   "key": "313cbb692a5a93d2c40638c5ab76745ca85e71f6",
+   "sha1": "25002698b2f9993e2864fee053f7ee04139acafe",
+   "text": "学位",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1105,
+   "kind": "pack",
+   "lesson": "pack-study-3"
+  },
+  "9a9e460818aa1e52d07d1a5ca707a936d15c2e88": {
+   "key": "9a9e460818aa1e52d07d1a5ca707a936d15c2e88",
+   "sha1": "85ec3b55894917e383c6ce487ec52f1cbaffc0df",
+   "text": "年级",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1133,
+   "kind": "pack",
+   "lesson": "pack-study-3"
+  },
+  "b2e907df6a9814cb7b47516496903816dd6ad469": {
+   "key": "b2e907df6a9814cb7b47516496903816dd6ad469",
+   "sha1": "b1065dd65aefd6aacf1845b27c27f730ac756ea0",
+   "text": "班级",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1112,
+   "kind": "pack",
+   "lesson": "pack-study-3"
+  },
+  "98c6110aa8ed786e27befed832540cdd92cc407a": {
+   "key": "98c6110aa8ed786e27befed832540cdd92cc407a",
+   "sha1": "f8fd4d764244461381d62af15596749a1de52dea",
+   "text": "家乡",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1071,
+   "kind": "pack",
+   "lesson": "pack-self-3"
+  },
+  "dfac62cb151217dafd422d2e6dae9047f4982ec9": {
+   "key": "dfac62cb151217dafd422d2e6dae9047f4982ec9",
+   "sha1": "3884d4480beaaee3d75191e69e5527b9b2deecfd",
+   "text": "现金",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1123,
+   "kind": "pack",
+   "lesson": "pack-travel-4"
+  },
+  "80fb0937163c7d110f65910284efb92860569c9a": {
+   "key": "80fb0937163c7d110f65910284efb92860569c9a",
+   "sha1": "621e3ce0b92431b498e0b90b0940e48b64f51ba7",
+   "text": "祖籍",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1077,
+   "kind": "pack",
+   "lesson": "pack-self-3"
+  },
+  "126692b0d0193ee6e38adf6c33b1f5cc1e42166f": {
+   "key": "126692b0d0193ee6e38adf6c33b1f5cc1e42166f",
+   "sha1": "0e87d3aac1218f90bf390584459a2ae5fe920c19",
+   "text": "出生地",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1261,
+   "kind": "pack",
+   "lesson": "pack-self-3"
+  },
+  "df3bf0368f4ce686b8978961682a64ac7cd809c0": {
+   "key": "df3bf0368f4ce686b8978961682a64ac7cd809c0",
+   "sha1": "a664aea3ceb607f1a08cf1b425aaef152580b600",
+   "text": "零钱",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1119,
+   "kind": "pack",
+   "lesson": "pack-travel-4"
+  },
+  "4697b2306c69e35917c9e8a03901bdeb73e4e833": {
+   "key": "4697b2306c69e35917c9e8a03901bdeb73e4e833",
+   "sha1": "fc2489f827bc9e9c1669652f4d2429fe2fa4fd8a",
+   "text": "设备",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1096,
+   "kind": "pack",
+   "lesson": "pack-work-4"
+  },
+  "6e8ef8963ba5d71348f8395140263d4edeec276c": {
+   "key": "6e8ef8963ba5d71348f8395140263d4edeec276c",
+   "sha1": "42ad56e5907d13d0a2e11d110bc38a7cfadd6826",
+   "text": "资料",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1029,
+   "kind": "pack",
+   "lesson": "pack-work-4"
+  },
+  "5a4040d19def8cc2d0279a96951f8d51576c8b92": {
+   "key": "5a4040d19def8cc2d0279a96951f8d51576c8b92",
+   "sha1": "f0a008ad118716df779a639209cec00f13e4c2eb",
+   "text": "信用卡",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1253,
+   "kind": "pack",
+   "lesson": "pack-travel-4"
+  },
+  "fadea0b335362d1441049fac9c3b0ae1254a3695": {
+   "key": "fadea0b335362d1441049fac9c3b0ae1254a3695",
+   "sha1": "50cd2d33a22a25b81bfa70380b08bc9fa1a5b3ec",
+   "text": "工具",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1055,
+   "kind": "pack",
+   "lesson": "pack-work-4"
+  },
+  "1aae44d0e35b7671d2a01e3d78d15ea833cd673d": {
+   "key": "1aae44d0e35b7671d2a01e3d78d15ea833cd673d",
+   "sha1": "1e26da7f9ea45dfd980698f1796bac771d6da5ca",
+   "text": "家具",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1066,
+   "kind": "pack",
+   "lesson": "pack-self-4"
+  },
+  "d327ca35e46b0949887ae7809686ce8e8e69f094": {
+   "key": "d327ca35e46b0949887ae7809686ce8e8e69f094",
+   "sha1": "486b185763fe78237b8e76a5d5c5c5efb77b69f4",
+   "text": "练习本",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1250,
+   "kind": "pack",
+   "lesson": "pack-study-4"
+  },
+  "51850da498e224443ca4f16fc4cbeaa4f1b99f1a": {
+   "key": "51850da498e224443ca4f16fc4cbeaa4f1b99f1a",
+   "sha1": "b08dd2d38730c17dad179248b4ceb7ddff3d351c",
+   "text": "课本",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1073,
+   "kind": "pack",
+   "lesson": "pack-study-4"
+  },
+  "f53c2f6ee863abdb9f11ac6ee5b55c6bcaf70f42": {
+   "key": "f53c2f6ee863abdb9f11ac6ee5b55c6bcaf70f42",
+   "sha1": "890bfb06e5c5e32e2c1f2c62d6df338239eac85e",
+   "text": "家电",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1052,
+   "kind": "pack",
+   "lesson": "pack-self-4"
+  },
+  "2da24bed446a80a3e506c589414a718371b5810b": {
+   "key": "2da24bed446a80a3e506c589414a718371b5810b",
+   "sha1": "468e1cb52540939aa019c1361e24d1aa711b6960",
+   "text": "测验",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1131,
+   "kind": "pack",
+   "lesson": "pack-study-5"
+  },
+  "44980a719b4244cbe7f14c8d647c2c7499df57ef": {
+   "key": "44980a719b4244cbe7f14c8d647c2c7499df57ef",
+   "sha1": "4e4b51f6a2e6393219aad6f38939f2e4bb11d90b",
+   "text": "船票",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1108,
+   "kind": "pack",
+   "lesson": "pack-travel-5"
+  },
+  "e3ba8fc7f59dd7bd603648879ae0a1fdd4dc2fa2": {
+   "key": "e3ba8fc7f59dd7bd603648879ae0a1fdd4dc2fa2",
+   "sha1": "cd5a73744be9bce1161c8a3e12abacb2e6c2f6ca",
+   "text": "用品",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1117,
+   "kind": "pack",
+   "lesson": "pack-self-4"
+  },
+  "384ce06071c04312990a4c7a690b26f9ca34ad0b": {
+   "key": "384ce06071c04312990a4c7a690b26f9ca34ad0b",
+   "sha1": "7d4af8ce1cfa0cfe732d7d4ad28a9cdb65e80ccd",
+   "text": "新年",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1117,
+   "kind": "pack",
+   "lesson": "pack-self-5"
+  },
+  "3cf9b96f32f806d58f874801be1e696949553dac": {
+   "key": "3cf9b96f32f806d58f874801be1e696949553dac",
+   "sha1": "1ce16a609a90378b1d113ddbebf2223a223c2c49",
+   "text": "急救箱",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1295,
+   "kind": "pack",
+   "lesson": "pack-travel-12"
+  },
+  "4d27b56be3c3e30dbf7a56df1b785d32aad3968a": {
+   "key": "4d27b56be3c3e30dbf7a56df1b785d32aad3968a",
+   "sha1": "d1bf1cfb8fb97c7cbc7ca8f4737775bcdad7cb50",
+   "text": "口罩",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1077,
+   "kind": "pack",
+   "lesson": "pack-travel-12"
+  },
+  "5da56a01d06e77fac12b22beda9fdc326d4dde28": {
+   "key": "5da56a01d06e77fac12b22beda9fdc326d4dde28",
+   "sha1": "03853434f13f6edf507406f06bd7d4291b146450",
+   "text": "钢笔",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1068,
+   "kind": "pack",
+   "lesson": "pack-study-10"
+  },
+  "0025c9bd5b1f7359a9d2cbc3ef84a8459eb9e77f": {
+   "key": "0025c9bd5b1f7359a9d2cbc3ef84a8459eb9e77f",
+   "sha1": "d287a62b32053a0ebce3c77d96e3aee146c1d129",
+   "text": "营养",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1079,
+   "kind": "pack",
+   "lesson": "pack-self-12"
+  },
+  "fa90f7d0c74843d4e41a37898698abe1f8d45215": {
+   "key": "fa90f7d0c74843d4e41a37898698abe1f8d45215",
+   "sha1": "40590a8119fa3518dda0395875f4d66694fbc897",
+   "text": "同伴",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1045,
+   "kind": "pack",
+   "lesson": "pack-travel-15"
+  },
+  "dabfe460ea74af0d17a83b4484b14568f456ab1a": {
+   "key": "dabfe460ea74af0d17a83b4484b14568f456ab1a",
+   "sha1": "f357f7b3c72a6374280847c18af2b14181147e1d",
+   "text": "一起",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1139,
+   "kind": "pack",
+   "lesson": "pack-travel-15"
+  },
+  "72fb721755dc31df63ac371dd5f27346d1f4f7a1": {
+   "key": "72fb721755dc31df63ac371dd5f27346d1f4f7a1",
+   "sha1": "ffcf55b802b05995a4b299b10df863fade42a19b",
+   "text": "快餐",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1041,
+   "kind": "pack",
+   "lesson": "pack-work-13"
+  },
+  "f29110a32c7d31f806216268ff8ef946a0cd1cec": {
+   "key": "f29110a32c7d31f806216268ff8ef946a0cd1cec",
+   "sha1": "b6f5f4b0591d76a7c391f4740e39c905eef00003",
+   "text": "顺便",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1123,
+   "kind": "pack",
+   "lesson": "pack-travel-15"
+  },
+  "6362b10770baf835bfd4ce67ea396f6f86050e72": {
+   "key": "6362b10770baf835bfd4ce67ea396f6f86050e72",
+   "sha1": "b69566cd270e07e81edd3586c9040f4689fa1f4f",
+   "text": "通知",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1074,
+   "kind": "pack",
+   "lesson": "pack-work-15"
+  },
+  "e03ca165a562dc49170dc9df040d1a212027ba86": {
+   "key": "e03ca165a562dc49170dc9df040d1a212027ba86",
+   "sha1": "de2d83279c2f62fe0e8363cc35603df7173aaed3",
+   "text": "提醒",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1116,
+   "kind": "pack",
+   "lesson": "pack-work-15"
+  },
+  "34f08f82ad0add851a7a87b4bea0c2139a36a39f": {
+   "key": "34f08f82ad0add851a7a87b4bea0c2139a36a39f",
+   "sha1": "c1a1caa0da867d6d6a2e29b550631d03eb56b896",
+   "text": "商量",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1087,
+   "kind": "pack",
+   "lesson": "pack-work-15"
+  },
+  "9fa5e3bdcd4a74234dcdf97587ab2dfb72169ec7": {
+   "key": "9fa5e3bdcd4a74234dcdf97587ab2dfb72169ec7",
+   "sha1": "5c3c25786b26f01272f21be584fd9e2223f1a7ad",
+   "text": "计划",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1059,
+   "kind": "pack",
+   "lesson": "pack-study-15"
+  },
+  "0370b40284cebaaeaf4b6608f506a56500925958": {
+   "key": "0370b40284cebaaeaf4b6608f506a56500925958",
+   "sha1": "74c4e7ddc8c8bfee45098b33afcdba101ea9da36",
+   "text": "故事",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1059,
+   "kind": "pack",
+   "lesson": "pack-self-15"
+  },
+  "7385046d5255e1ce522011800f26a7f196ee264c": {
+   "key": "7385046d5255e1ce522011800f26a7f196ee264c",
+   "sha1": "3a59a810b21cf052b68862fc5a09480f42f8ce90",
+   "text": "印象",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1061,
+   "kind": "pack",
+   "lesson": "pack-self-15"
+  },
+  "b9f79d9bc37ed0453f45619f197ff4be3c3e44ce": {
+   "key": "b9f79d9bc37ed0453f45619f197ff4be3c3e44ce",
+   "sha1": "f0c9ce56b9cbdd62f11c2c0639cfea303041fa28",
+   "text": "回忆",
+   "voice": "A",
+   "engine": "edge:zh-CN-XiaoxiaoNeural",
+   "duration_ms": 1043,
+   "kind": "pack",
+   "lesson": "pack-self-15"
   },
   "e8191e75fe473ece173a564bd70165a49e7a6cd3": {
    "key": "e8191e75fe473ece173a564bd70165a49e7a6cd3",
@@ -9118,6 +10638,36 @@
    "duration_ms": 22443,
    "kind": "dialogue",
    "lesson": "L10d"
+  },
+  "90a9aad8fcbec3d6ee7ef4d8b3633bfdc75571fb": {
+   "key": "90a9aad8fcbec3d6ee7ef4d8b3633bfdc75571fb",
+   "sha1": "b9424a268e0a7a58b11a02e6cafe6fa26abdbe0a",
+   "text": "你好！ / 你好，你的手机什么样？ / 我的手机很慢！ / 比什么慢？ / 比新的慢！ / 真的？ / 是，他的手机很快！ / 他比我高吗？ / 是，我哥哥比你高！ / 他的家很远，很干净！ / 好，我的手机没有坏！",
+   "voice": "mix",
+   "engine": "edge-mix",
+   "duration_ms": 21344,
+   "kind": "dialogue",
+   "lesson": "L10e"
+  },
+  "8320625f5b538aee0fb130e7e2e6d45c05512e11": {
+   "key": "8320625f5b538aee0fb130e7e2e6d45c05512e11",
+   "sha1": "426ae8985646383511feeb9c7f4dd41f22c3eb6a",
+   "text": "你好！ / 你好，你学习汉语吗？ / 是，我在大学学习汉语。 / 汉语难吗？ / 是，汉语很难！ / 真的？ / 是，但学习很重要！ / 考试呢？ / 这个最重要！ / 你明白吗？ / 是，我认真学，汉语很好！",
+   "voice": "mix",
+   "engine": "edge-mix",
+   "duration_ms": 20758,
+   "kind": "dialogue",
+   "lesson": "L10f"
+  },
+  "be001fad75161f784474163c28dd521a77d6af4e": {
+   "key": "be001fad75161f784474163c28dd521a77d6af4e",
+   "sha1": "5e2b11ca138d86af724e438a867253eb2584b9a7",
+   "text": "你好！ / 你好，你想买房间吗？ / 是，我想买小房间。 / 这个房间怎么样？ / 大，漂亮！ / 那个房间呢？ / 那个小，便宜！ / 真的？ / 是，这个更好！ / 好，我们买这个吧！",
+   "voice": "mix",
+   "engine": "edge-mix",
+   "duration_ms": 19202,
+   "kind": "dialogue",
+   "lesson": "L10g"
   },
   "c8e581d189bfb0ae077dff21f3e5f1910e128710": {
    "key": "c8e581d189bfb0ae077dff21f3e5f1910e128710",

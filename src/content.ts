@@ -6,7 +6,7 @@
 // i+1 = канонический префикс MICRO + слова урока.
 import { createHash } from "node:crypto";
 import { pinyin } from "pinyin-pro";
-import { MICRO, WORD_INDEX, microById, allowedUpTo, type W, type G } from "./data/bot/curriculum.js";
+import { MICRO, WORD_INDEX, PROPER, microById, allowedUpTo, type W, type G } from "./data/bot/curriculum.js";
 import { CONTENT, type Line, type SiData, type Stage1Data } from "./data/bot/lessons_content.js";
 import { charHint, hasComponents } from "./data/bot/components.js";
 import { hash, rotate, pickN, esc } from "./ui.js";
@@ -73,8 +73,15 @@ export const GOAL_FRAME: Record<Goal, string> = {
   self: "Общаемся, как друзья.",
 };
 
-export const ALL_ZH: Set<string> = new Set(Object.values(WORD_INDEX).map((w) => w[0]));
-const MAX_WLEN = Math.max(...Object.keys(WORD_INDEX).map((k) => k.slice(1).length));
+// PROPER (имена каста/города) — токены i+1 с первого урока (flow v8).
+export const ALL_ZH: Set<string> = new Set([
+  ...Object.values(WORD_INDEX).map((w) => w[0]),
+  ...PROPER.map((w) => w[0]),
+]);
+const MAX_WLEN = Math.max(
+  ...Object.keys(WORD_INDEX).map((k) => k.slice(1).length),
+  ...PROPER.map((w) => w[0].length),
+);
 const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
 const keyOfA = (text: string) => sha1("A\u0000" + text);
 
@@ -101,8 +108,8 @@ export function autoPy(zh: string): string {
 /** i+1 v7: канонический префикс — слова всех уроков MICRO до данного (без слов урока). */
 export function commonAllowed(microId: string): Set<string> {
   const idx = MICRO.findIndex((m) => m.id === microId);
-  if (idx < 0) return new Set();
-  const out = new Set<string>();
+  if (idx < 0) return new Set(PROPER.map((w) => w[0]));
+  const out = new Set(PROPER.map((w) => w[0]));
   for (const m of MICRO.slice(0, idx)) for (const [zh] of m.words) out.add(zh);
   return out;
 }
@@ -235,6 +242,9 @@ const DRILL_OVERRIDES: Record<string, { tokens: string[]; kind: "slot" | "transf
   L03c: [{ tokens: ["我", "哪里", "人"], kind: "slot" }, { tokens: ["我", "是", "哪里", "人"], kind: "transform" }],
   L06b: [{ tokens: ["你", "电话", "是", "多少"], kind: "slot" }, { tokens: ["我", "电话", "是", "多少"], kind: "transform" }],
   L12c: [{ tokens: ["太", "好吃"], kind: "slot" }, { tokens: ["不", "太", "好吃"], kind: "transform" }],
+  L10e: [{ tokens: ["她", "比", "我", "高"], kind: "slot" }, { tokens: ["她", "比", "我", "高", "吗"], kind: "transform" }],
+  L10f: [{ tokens: ["那个", "最", "重要"], kind: "slot" }, { tokens: ["那个", "最", "重要", "吗"], kind: "transform" }],
+  L10g: [{ tokens: ["那个", "更", "好"], kind: "slot" }, { tokens: ["那个", "更", "好", "吗"], kind: "transform" }],
 };
 
 function buildDrillV5(m: { id: string; grammar: G[]; words: W[] }, base: string[], common: Set<string>, rule: G): DrillStep[] {
@@ -422,6 +432,10 @@ const SELF_OVERRIDES: Record<string, SelfOverride> = {
   L14c: { a_zh: "我们都来了", a_ru: "Мы все пришли", accepts: ["我们都来了", "我们都没有来"], a2_zh: "我们都没有来", a2_ru: "Мы не пришли" },
   L15a: { a_zh: "我也坐车", a_ru: "Я тоже на машине", accepts: ["我也坐车", "我也不坐车"], a2_zh: "我也不坐车", a2_ru: "Я тоже не на машине" },
   L10b: { a_zh: "苹果怎么样", a_ru: "Как тебе яблоко?", accepts: ["苹果怎么样", "苹果好不好", "苹果呢"] , a2_zh: "苹果好不好", a2_ru: "Яблоко хорошее?" },
+
+  L10e: { a_zh: "他比我高", a_ru: "Он выше меня", accepts: ["他比我高", "他比我高吗", "她比我高", "他比我快"], a2_zh: "他比我高吗", a2_ru: "Он выше меня?" },
+  L10f: { a_zh: "这个最重要", a_ru: "Это самое важное", accepts: ["这个最重要", "这个最重要吗", "那个最重要", "学习最重要"], a2_zh: "这个最重要吗", a2_ru: "Это самое важное?" },
+  L10g: { a_zh: "这个更好", a_ru: "Это лучше", accepts: ["这个更好", "这个更好吗", "那个更好", "这个更大"], a2_zh: "这个更好吗", a2_ru: "Это лучше?" },
 
   L03b: { a_zh: "我的老师", a_ru: "Мой учитель", accepts: ["我的老师", "我的同学", "我的男朋友", "我的女朋友"] },
   L04b: { a_zh: "我有家人", a_ru: "У меня есть семья", accepts: ["我有家人", "我没有家人", "我有爸爸", "我有妈妈", "我有哥哥", "我有妹妹"] , a2_zh: "我没有家人", a2_ru: "У меня нет семьи" },

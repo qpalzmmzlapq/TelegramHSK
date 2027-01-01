@@ -30,15 +30,19 @@ export interface TestState {
 }
 
 export interface PlanItem { micro_id: string; reason?: string }
+export type LessonMode = "full" | "fast";
 export interface Pacing { lessons_per_day: 1 | 2; review_density: "normal" | "high" }
 export interface PlanData {
-  version: 7;
-  /** Полный канонический порядок (48 id); следующий = order без completed и skips. */
+  version: 8;
+  /** Полный канонический порядок (51 id); следующий = order без completed и skips. */
   order: string[];
+  /** Режим урока: full (полный цикл ~5 мин) | fast (TEXT+detail→SI→DRILL→SELF ~3 мин,
+   *  ставится placement; ошибка в fast → полный цикл, урок не засчитывается). */
+  modes: Record<string, LessonMode>;
   /** Явно пропущенные пользователем уроки (через /plan). */
   skips: string[];
   pacing: Pacing;
-  /** Запрошенная тема bonus-pack (parent 5..15) или null. */
+  /** Запрошенная тема bonus-pack (parent 1..15) или null. */
   goal_pack: number | null;
   /** Темы, где bonus-карточка уже показывалась. */
   packs_shown: number[];
@@ -458,7 +462,7 @@ export function planRespectsHorizon(ids: string[], completed?: Set<string>): boo
 
 export function canonicalRationale(goal: string, profile?: Profile): string {
   const goalRu = GOAL_RU[normGoal(goal)] ?? GOAL_LABEL[normGoal(goal)] ?? "учёба";
-  let full = `Единый маршрут: база (темы 1–4), затем темы 5–15 в учебном порядке. `
+  let full = `Единый маршрут: 15 тем, 51 урок, в учебном порядке. Режимы: full — полный урок (~5 мин), fast — быстрый (~3 мин, назначает placement-тест). `
     + `Цель «${goalRu}»: роль в ролевой и бонус-пакеты под тебя.`;
   const matched = profile ? matchedTopicsRu(profile, 3) : [];
   if (matched.length) full += ` Твои темы впереди: ${matched.join(", ")}.`;
@@ -469,8 +473,9 @@ export function canonicalRationale(goal: string, profile?: Profile): string {
 export function newCanonicalPlan(goal: string, completed: Set<string>, profile?: Profile): PlanData {
   const order = lessonOrder();
   return {
-    version: 7,
+    version: 8,
     order,
+    modes: Object.fromEntries(order.map((id) => [id, "full" as LessonMode])),
     skips: [],
     pacing: { lessons_per_day: 1, review_density: "normal" },
     goal_pack: null,
@@ -481,8 +486,8 @@ export function newCanonicalPlan(goal: string, completed: Set<string>, profile?:
   };
 }
 
-/** Старый (v5/v6) plan_json → v7: канонический порядок, completed сохраняется (в progress). */
-export function migratePlanToV7(raw: unknown, goal: string): PlanData {
+/** Старый (v5/v6/v7) plan_json → v8: канонический порядок, completed сохраняется (в progress), modes = full. */
+export function migratePlanToV8(raw: unknown, goal: string): PlanData {
   const base = newCanonicalPlan(goal, new Set());
   try {
     const o = (raw ?? {}) as Record<string, unknown>;
@@ -494,7 +499,7 @@ export function migratePlanToV7(raw: unknown, goal: string): PlanData {
       };
     }
     if (Array.isArray(o.skips)) base.skips = o.skips.filter((x): x is string => typeof x === "string" && !!microById(x));
-    if (typeof o.goal_pack === "number" && o.goal_pack >= 5 && o.goal_pack <= 15) base.goal_pack = o.goal_pack;
+    if (typeof o.goal_pack === "number" && o.goal_pack >= 1 && o.goal_pack <= 15) base.goal_pack = o.goal_pack;
     if (Array.isArray(o.packs_shown)) base.packs_shown = o.packs_shown.filter((x): x is number => typeof x === "number");
     if (typeof o.rationale === "string" && o.rationale) base.rationale = o.rationale.slice(0, 600);
   } catch { /* canonical по умолчанию */ }
@@ -528,9 +533,17 @@ export function getPlan(tgId: number): PlanData | null {
     const p = JSON.parse(row.plan_json) as Record<string, unknown>;
     if (!Array.isArray(p.order) || !(p.order as string[]).length) return null;
     const order = (p.order as string[]).filter((x) => !!microById(x));
+    const modes: Record<string, LessonMode> = {};
+    for (const id of order) modes[id] = "full";
+    if (p.modes && typeof p.modes === "object") {
+      for (const [k, v] of Object.entries(p.modes as Record<string, unknown>)) {
+        if (v === "fast" || v === "full") modes[k] = v;
+      }
+    }
     return {
-      version: 7,
+      version: 8,
       order,
+      modes,
       skips: Array.isArray(p.skips) ? (p.skips as string[]).filter((x) => !!microById(x)) : [],
       pacing: p.pacing && typeof p.pacing === "object"
         ? {
@@ -538,7 +551,7 @@ export function getPlan(tgId: number): PlanData | null {
             review_density: (p.pacing as Pacing).review_density === "high" ? "high" : "normal",
           }
         : { lessons_per_day: 1, review_density: "normal" },
-      goal_pack: typeof p.goal_pack === "number" ? p.goal_pack : null,
+      goal_pack: typeof p.goal_pack === "number" && p.goal_pack >= 1 && p.goal_pack <= 15 ? p.goal_pack : null,
       packs_shown: Array.isArray(p.packs_shown) ? (p.packs_shown as number[]) : [],
       rationale: typeof p.rationale === "string" ? p.rationale : "",
       source: "canonical",
@@ -606,13 +619,12 @@ const PARENT_NUM = (t: string, re: RegExp): number | null => {
   const m = t.match(re);
   if (!m) return null;
   const n = parseInt(m[1], 10);
-  return n >= 5 && n <= 15 ? n : null;
+  return n >= 1 && n <= 15 ? n : null;
 };
 
 function parentByName(t: string): number | null {
   const lower = t.toLowerCase();
   for (const m of MICRO) {
-    if (m.parent < 5) continue;
     const title = m.title_ru.toLowerCase();
     const words = title.split(/\s+/).filter((w) => w.length > 3);
     if (words.some((w) => lower.includes(w))) return m.parent;

@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pinyin } from "pinyin-pro";
-import { MICRO, WORD_INDEX } from "../src/data/bot/curriculum.js";
+import { MICRO, WORD_INDEX, ALL_ZH } from "../src/data/bot/curriculum.js";
+import { HSK30_L1_FORMS, HSK30_L1_DEFERRED, hskTokenizable } from "../src/data/bot/hsk30_l1.js";
 import { POOLS } from "../src/data/bot/copy.js";
 import { lessonV5, commonAllowed, tokenizeZh, slotDiff, negVariant } from "../src/content.js";
 import { lessonOrder } from "../src/order.js";
@@ -64,9 +65,9 @@ function checkPy(ctx: string, zh: string, py: string): void {
 }
 const sameMs = (a: string[], b: string[]) => [...a].sort().join("|") === [...b].sort().join("|");
 const DOUBLE_OK = new Set(["妈妈", "爸爸", "谢谢", "哥哥", "弟弟", "姐姐", "妹妹"]);
-const stageLim = (i: number) => (i < 16 ? 7 : i < 32 ? 10 : 14);
-// 4.2: длина диалога по третям курса
-const stageLines = (i: number): [number, number] => (i < 16 ? [5, 7] : i < 32 ? [7, 9] : [9, 12]);
+const stageLim = (i: number) => (i < 17 ? 7 : i < 34 ? 10 : 14);
+// 4.2: длина диалога по третям курса (51 микро: 0–16 / 17–34 / 35–50)
+const stageLines = (i: number): [number, number] => (i < 17 ? [5, 7] : i < 34 ? [7, 9] : [9, 12]);
 // 4.2: живые реакции. В curriculum нет междометий (а/哦/哇 — вне i+1), поэтому реакция =
 // либо междометий из REACT (для расширения словаря), либо КОРОткая восклицательная
 // реплика, целиком построенная из известных слов, с оценочным корнем (好/很好/太好了/…).
@@ -213,7 +214,7 @@ MICRO.forEach((m, idx) => {
   // 4.2: длина по третям
   {
     const [lo, hi] = stageLines(idx);
-    if (lines.length < lo || lines.length > hi) err("4.2", `${id}: реплик ${lines.length}, ждём ${lo}–${hi} (треть ${idx < 16 ? 1 : idx < 32 ? 2 : 3})`);
+    if (lines.length < lo || lines.length > hi) err("4.2", `${id}: реплик ${lines.length}, ждём ${lo}–${hi} (треть ${idx < 17 ? 1 : idx < 34 ? 2 : 3})`);
   }
   const ord = lessonOrder(), pos = ord.indexOf(id);
   const preIds = new Set(ord.slice(0, pos + 1));
@@ -237,7 +238,7 @@ MICRO.forEach((m, idx) => {
     checkPy(`${id}[${i}]`, l.zh, l.py);
     const n = (l.zh.match(/[\u3400-\u9fff]/g) || []).length;
     if (n > stageLim(idx)) err("7.14", `${id}[${i}]: ${n}>${stageLim(idx)}: ${l.zh}`);
-    avgByStage[idx < 16 ? 0 : idx < 32 ? 1 : 2].push(n);
+    avgByStage[idx < 17 ? 0 : idx < 34 ? 1 : 2].push(n);
     for (const r of FAM_ZH) if (r.test(l.zh)) err("7.8", `${id}[${i}]: blacklist ${l.zh}`);
     for (const r of FAM_RU) if (r.test(l.ru)) err("7.8", `${id}[${i}]: blacklist ru ${l.ru}`);
     if (META.test(l.ru) || META.test(l.zh)) err("7.8", `${id}[${i}]: метаязык/угадайка`);
@@ -416,6 +417,20 @@ MICRO.forEach((m, idx) => {
   }
   for (const w of PACK_WORDS) checkPy(`pack ${w.goal}/${w.parent}`, w.zh, w.py);
   console.log(`goal_packs: ${GOAL_PACKS.length} пакетов, ${PACK_WORDS.length} слов`);
+}
+// 5.6: покрытие официального HSK 3.0 L1 (506 форм): курс ∪ PROPER ∪ токенизация ∪ DEFERRED.
+{
+  const vocab = new Set(ALL_ZH.map((w) => w.zh));
+  let covered = 0;
+  for (const f of HSK30_L1_FORMS) {
+    const ok = vocab.has(f) || hskTokenizable(f, vocab) || HSK30_L1_DEFERRED[f] != null;
+    if (ok) covered++;
+    else err("5.6", `HSK30 L1 «${f}» не покрыт: нет в курсе, не токенизуется, нет DEFERRED-причины`);
+  }
+  for (const f of Object.keys(HSK30_L1_DEFERRED)) {
+    if (vocab.has(f) || hskTokenizable(f, vocab)) err("5.6", `DEFERRED «${f}» уже покрывается курсом`);
+  }
+  console.log(`hsk30_l1: ${covered}/${HSK30_L1_FORMS.length} форм покрыто, deferred=${Object.keys(HSK30_L1_DEFERRED).length}`);
 }
 // аудио
 {

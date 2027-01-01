@@ -180,6 +180,36 @@ if (version3 < 6) {
   db.exec("PRAGMA user_version = 6");
 }
 
+const version6 = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+if (version6 < 7) {
+  // v6→v7: plan_json → v8 (51 урок, modes {full|fast}; порядок MICRO v8).
+  const rows = db.prepare("SELECT tg_id, plan_json FROM users WHERE plan_json IS NOT NULL").all() as
+    { tg_id: number; plan_json: string }[];
+  for (const r of rows) {
+    try {
+      const p = JSON.parse(r.plan_json) as Record<string, unknown>;
+      if (p.version === 8) continue;
+      const pac = (p.pacing && typeof p.pacing === "object" ? p.pacing : {}) as Record<string, unknown>;
+      const next = {
+        version: 8,
+        order: MICRO.map((m) => m.id),
+        modes: Object.fromEntries(MICRO.map((m) => [m.id, "full"] as const)),
+        skips: Array.isArray(p.skips) ? (p.skips as string[]).filter((x) => typeof x === "string") : [],
+        pacing: {
+          lessons_per_day: pac.lessons_per_day === 2 ? 2 : 1,
+          review_density: pac.review_density === "high" ? "high" : "normal",
+        },
+        goal_pack: typeof p.goal_pack === "number" ? p.goal_pack : null,
+        packs_shown: Array.isArray(p.packs_shown) ? (p.packs_shown as number[]).filter((x) => typeof x === "number") : [],
+        rationale: typeof p.rationale === "string" ? p.rationale : "",
+        source: "canonical",
+      };
+      db.prepare("UPDATE users SET plan_json = ? WHERE tg_id = ?").run(JSON.stringify(next), r.tg_id);
+    } catch { /* битый план пересоберётся на лету (getPlan → null → канонический) */ }
+  }
+  db.exec("PRAGMA user_version = 7");
+}
+
 export const nowIso = () => new Date().toISOString();
 export const todayIso = () => new Date().toISOString().slice(0, 10);
 
