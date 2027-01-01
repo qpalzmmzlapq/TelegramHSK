@@ -242,14 +242,46 @@ function interleaveStep(base: string[], microIdx: number, allowed: Set<string>, 
   return candidates[0] ?? null;
 }
 
+// Блок 4: slot-шаг (i=0) рециклирует слово ПРЕДЫДУЩЕГО урока («Замени один слот
+// (повторяем прошлое)» — заголовок ± 1 токен), финал — трансформация
+// (вопрос/отрицание), ≠ builder. Без override (L05a/L05c/L14a): слова
+// предыдущего урока не сочетаются с заголовком в 1-слотовом шаге — авто-шаг
+// рециклирует более ранние слова (см. DRILL_RECYCLE_EXEMPT в validate.ts).
 const DRILL_OVERRIDES: Record<string, { tokens: string[]; kind: "slot" | "transform" }[]> = {
-  L01c: [{ tokens: ["好", "吧"], kind: "slot" }, { tokens: ["好", "吗"], kind: "transform" }],
-  L03c: [{ tokens: ["我", "哪里", "人"], kind: "slot" }, { tokens: ["我", "是", "哪里", "人"], kind: "transform" }],
+  L01c: [{ tokens: ["没关系", "吧"], kind: "slot" }, { tokens: ["没关系", "吗"], kind: "transform" }],
+  L02a: [{ tokens: ["您", "好"], kind: "slot" }, { tokens: ["您", "好", "吗"], kind: "transform" }],
+  L02b: [{ tokens: ["他", "高兴"], kind: "slot" }, { tokens: ["他", "不", "高兴"], kind: "transform" }],
+  L02c: [{ tokens: ["你们", "叫", "什么", "名字"], kind: "slot" }, { tokens: ["他们", "叫", "什么", "名字"], kind: "transform" }],
+  L03c: [{ tokens: ["你", "朋友", "哪里", "人"], kind: "slot" }, { tokens: ["他", "朋友", "哪里", "人"], kind: "transform" }],
+  L04a: [{ tokens: ["我", "有", "同学"], kind: "slot" }, { tokens: ["我", "没有", "同学"], kind: "transform" }],
+  L04b: [{ tokens: ["没有", "呢"], kind: "slot" }, { tokens: ["没有", "吗"], kind: "transform" }],
+  L04c: [{ tokens: ["爸爸", "三", "岁"], kind: "slot" }, { tokens: ["爸爸", "三", "岁", "吗"], kind: "transform" }],
+  L05b: [{ tokens: ["今天", "三", "月"], kind: "slot" }, { tokens: ["今天", "三", "月", "吗"], kind: "transform" }],
+  L06a: [{ tokens: ["我", "想", "说话"], kind: "slot" }, { tokens: ["我", "不", "想", "说话"], kind: "transform" }],
   L06b: [{ tokens: ["你", "电话", "是", "多少"], kind: "slot" }, { tokens: ["我", "电话", "是", "多少"], kind: "transform" }],
-  L12c: [{ tokens: ["太", "好吃"], kind: "slot" }, { tokens: ["不", "太", "好吃"], kind: "transform" }],
-  L10e: [{ tokens: ["她", "比", "我", "高"], kind: "slot" }, { tokens: ["她", "比", "我", "高", "吗"], kind: "transform" }],
-  L10f: [{ tokens: ["那个", "最", "重要"], kind: "slot" }, { tokens: ["那个", "最", "重要", "吗"], kind: "transform" }],
+  L06c: [{ tokens: ["我", "知道", "多少"], kind: "slot" }, { tokens: ["我", "知道", "多少", "吗"], kind: "transform" }],
+  L07a: [{ tokens: ["现在", "唱", "歌"], kind: "slot" }, { tokens: ["现在", "不", "唱", "歌"], kind: "transform" }],
+  L07c: [{ tokens: ["早上", "上班"], kind: "slot" }, { tokens: ["早上", "不", "上班"], kind: "transform" }],
+  L07d: [{ tokens: ["晚上", "睡觉", "呢"], kind: "slot" }, { tokens: ["晚上", "睡觉", "吗"], kind: "transform" }],
+  L08a: [{ tokens: ["我", "在", "公司"], kind: "slot" }, { tokens: ["我", "不", "在", "公司"], kind: "transform" }],
+  L08d: [{ tokens: ["我", "能", "在", "那边"], kind: "slot" }, { tokens: ["我", "不", "能", "在", "那边"], kind: "transform" }],
+  L09a: [{ tokens: ["房间", "里", "有", "学生"], kind: "slot" }, { tokens: ["房间", "里", "没有", "学生"], kind: "transform" }],
+  L09b: [{ tokens: ["第", "一", "个", "小学生"], kind: "slot" }, { tokens: ["第", "一", "个", "小学生", "吗"], kind: "transform" }],
+  L10a: [{ tokens: ["课", "很", "便宜"], kind: "slot" }, { tokens: ["课", "不", "便宜"], kind: "transform" }],
+  L10b: [{ tokens: ["苹果", "便宜"], kind: "slot" }, { tokens: ["苹果", "不", "便宜"], kind: "transform" }],
+  L10d: [{ tokens: ["这些", "苹果", "小"], kind: "slot" }, { tokens: ["这些", "苹果", "不", "小"], kind: "transform" }],
+  L10e: [{ tokens: ["有些", "比", "我", "高"], kind: "slot" }, { tokens: ["有些", "比", "我", "高", "吗"], kind: "transform" }],
+  L10f: [{ tokens: ["这个", "最", "干净"], kind: "slot" }, { tokens: ["这个", "最", "干净", "吗"], kind: "transform" }],
   L10g: [{ tokens: ["那个", "更", "好"], kind: "slot" }, { tokens: ["那个", "更", "好", "吗"], kind: "transform" }],
+  L11a: [{ tokens: ["我", "更", "喜欢", "她"], kind: "slot" }, { tokens: ["我", "更", "喜欢", "她", "吗"], kind: "transform" }],
+  L11b: [{ tokens: ["我", "正在", "穿", "衣服"], kind: "slot" }, { tokens: ["我", "没有", "穿", "衣服"], kind: "transform" }],
+  L11c: [{ tokens: ["我", "爱", "猫"], kind: "slot" }, { tokens: ["我", "不", "爱", "猫"], kind: "transform" }],
+  L12a: [{ tokens: ["现在", "又", "下雨", "了"], kind: "slot" }, { tokens: ["现在", "又", "下雨", "了", "吗"], kind: "transform" }],
+  L12c: [{ tokens: ["太", "冷", "了"], kind: "slot" }, { tokens: ["不", "太", "冷", "了"], kind: "transform" }],
+  L13a: [{ tokens: ["我", "渴", "可以", "喝", "水"], kind: "slot" }, { tokens: ["我", "渴", "可以", "喝", "水", "吗"], kind: "transform" }],
+  L14b: [{ tokens: ["我", "坐", "车"], kind: "slot" }, { tokens: ["我", "不", "坐", "车"], kind: "transform" }],
+  L14c: [{ tokens: ["火车", "都", "来", "了"], kind: "slot" }, { tokens: ["火车", "都", "来", "了", "吗"], kind: "transform" }],
+  L15a: [{ tokens: ["我", "就", "坐", "车"], kind: "slot" }, { tokens: ["我", "就", "坐", "车", "吗"], kind: "transform" }],
 };
 
 function buildDrillV5(m: { id: string; grammar: G[]; words: W[] }, base: string[], common: Set<string>, rule: G): DrillStep[] {

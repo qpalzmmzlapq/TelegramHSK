@@ -97,6 +97,12 @@ const isReactLine = (zh: string, known: Set<string>, maxLen: number): boolean =>
 const ownerOf = new Map<string, number>();
 MICRO.forEach((m, i) => { for (const [zh] of m.words) if (!ownerOf.has(zh)) ownerOf.set(zh, i); });
 const titles = new Map(MICRO.map((m) => [m.title_zh, m.id]));
+// Блок 4: исключение из recycle-проверки ПРЕДЫДУЩЕГО урока — в этих micro слова
+// предыдущего урока не встраиваются в 1-слотовой drill-шаг от заголовка
+// (L05a: 星期+число не принимает 两/半/孩子/…; L05c: 会+действие не принимает
+// даты L05b; L14a: 坐了飞机 не сочетает кухню L13c). Там рециклируются более
+// ранние слова (их покрывает общий interleaving-чек в drill-секции).
+const DRILL_RECYCLE_EXEMPT = new Set(["L05a", "L05c", "L14a"]);
 const avgByStage: number[][] = [[], [], []];
 const newChars = new Set<string>(), seenChars = new Set<string>();
 let totalWords = 0;
@@ -166,6 +172,12 @@ MICRO.forEach((m, idx) => {
       || particleChanged || (prev.includes("是") !== last.answer.includes("是"));
     if (!semantic && !qTitle) err("7.5", `${id}: финал drill не трансформация`);
     if (idx > 0 && !v.drill.flatMap((d) => d.answer).some((t) => (ownerOf.get(t) ?? idx) < idx)) err("7.5", `${id}: нет interleaving в drill`);
+    // Блок 4: ≥1 drill-шаг рециклирует слово/паттерн ПРЕДЫДУЩЕГО урока (slot «повторяем прошлое»).
+    if (idx > 0) {
+      const prevW = new Set(MICRO[idx - 1].words.map((w) => w[0]));
+      if (!v.drill.some((d) => d.answer.some((t) => prevW.has(t))) && !DRILL_RECYCLE_EXEMPT.has(id))
+        err("7.5", `${id}: drill не рециклирует прошлый урок ${MICRO[idx - 1].id}`);
+    }
   }
   // diversity
   {
