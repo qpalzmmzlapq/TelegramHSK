@@ -2,6 +2,7 @@
 import { db, nowIso, todayIso } from "./db.js";
 import { MICRO, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo } from "./data/bot/curriculum.js";
 import { lessonOrder, GOAL_LABEL } from "./order.js";
+import type { LessonMode } from "./onboarding.js";
 
 export type State =
   | "ONBOARD_FREE" | "ONBOARD_LEVEL" | "ONBOARD_GOAL" | "PLACEMENT" | "ZERO_MODULE" | "ZERO_SOFT"
@@ -104,8 +105,14 @@ export function firstIncomplete(tgId: number, goal: string): string | undefined 
   return lessonOrder().find((id) => !isCompleted(tgId, id));
 }
 
-export function startLesson(tgId: number, microId: string): void {
-  transition(tgId, { state: "WARMUP", micro_id: microId, step: "wu", picks: "{}" });
+/**
+ * Старт урока. full (по умолчанию): WARMUP → 7 шагов (~5 мин).
+ * fast (flow v8): сразу TEXT/s2 — диалог+текст → detail → SI → DRILL → SELF
+ * (~3 мин; без WARMUP-вопроса/WORDS/NOTES).
+ */
+export function startLesson(tgId: number, microId: string, mode: LessonMode = "full"): void {
+  if (mode === "fast") transition(tgId, { state: "TEXT", micro_id: microId, step: "s2", picks: "{}" });
+  else transition(tgId, { state: "WARMUP", micro_id: microId, step: "wu", picks: "{}" });
 }
 
 // ---------- streak и активность ----------

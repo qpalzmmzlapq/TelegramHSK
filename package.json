@@ -10,6 +10,7 @@
     "start": "node dist/bot.js",
     "tts": "tsx scripts/tts.ts",
     "validate": "tsx scripts/validate.ts",
+    "test": "tsx scripts/_test_unit.ts",
     "smoke": "tsx scripts/_smoke.ts",
     "metrics": "tsx scripts/metrics.ts",
     "content:build": "tsx scripts/build_content.ts",

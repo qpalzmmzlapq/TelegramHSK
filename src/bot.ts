@@ -20,6 +20,7 @@ import {
   firstIncomplete, type UserRow,
 } from "./fsm.js";
 import { lessonOrder } from "./order.js";
+import { modeOf, setMode, fastFail, seedFastLesson } from "./fastmode.js";
 import {
   parseProfile, heuristicProfile, fallbackProfile, composeTest, composeTestDeterministic, initTestState, currentTestItem,
   answerTest, provenMicros, buildPlan, fallbackPlan, setPlan, getPlan, nextPlannedLesson, planSummaryText,
@@ -293,14 +294,16 @@ async function onAdaptiveAnswer(ctx: Context, opt: number): Promise<void> {
 async function finishAdaptiveTest(ctx: Context, u: UserRow, st: TestState): Promise<void> {
   const tg = u.tg_id;
   const proven = provenMicros(st);
-  for (const id of proven) markCompleted(tg, id);
+  // v8: placement НЕ режет темы и не помечает completed — proven-уроки идут
+  // fast-режимом (~3 мин) по полному плану; их слова → SRS assumed (проверка
+  // с 2-го урока). Unproven — full.
   if (proven.length) seedAssumed(db, tg, proven);
   setUser(tg, { assumed_ready: proven.length ? 0 : 1 });
   const profile = getProfile(u) ?? fallbackProfile(u.goal ?? "self", 1, "");
   const completed = new Set(completedMicros(tg));
-  const plan = await buildPlan(tg, profile, completed);
+  const plan = await buildPlan(tg, profile, completed, "", new Set(proven));
   setPlan(tg, plan);
-  logEvent(tg, `onboarding_path:test_${st.score}_${st.answers.length}_plan_${plan.source}`);
+  logEvent(tg, `onboarding_path:test_${st.score}_${st.answers.length}_plan_${plan.source}_fast_${proven.length}`);
   await replyHtml(ctx, `Тест готов: ${st.score}/${st.answers.length}.`);
   return showPlanAndStart(ctx, getUser(tg)!, plan, plan.source);
 }
@@ -450,8 +453,9 @@ async function onWarmupAnswer(ctx: Context, opt: number): Promise<void> {
   }
   srsAnswer(db, tg, kind, ref, ok, microOfRef(ref) ?? u.micro_id ?? "");
   if (!ok && item?.source === "assumed") {
+    // assumed (fast/placement): урок вернётся в план — и уже полным режимом.
     const micro = microOfRef(ref);
-    if (micro) uncompleteMicro(tg, micro);
+    if (micro) { uncompleteMicro(tg, micro); setMode(tg, micro, "full"); }
   }
   const fb = V(ctx, ok ? "praise" : "wrong", { full: esc(full), why: esc(why) })
     + (!ok && item?.source === "assumed" ? "\n<i>Это было из входного теста — урок вернётся в план.</i>" : "");
@@ -501,7 +505,8 @@ async function renderTextStep(ctx: Context, u: UserRow): Promise<void> {
     await cleanupAudios(ctx, u.tg_id, stepKey(u));
     await removeDlgText(ctx, u.tg_id);
     const kb = rowKb(u, [[BTN.again, "au:dlg"], [V(ctx, "text_to_detail"), "q:TXT:detail"]]);
-    const text = `${V(ctx, "text_situation", { situation: esc(gc.situation) })}\n\n${V(ctx, "text_stage2")}\n\n${dialogueHtml(gc, m.words)}`;
+    let text = `${V(ctx, "text_situation", { situation: esc(gc.situation) })}\n\n${V(ctx, "text_stage2")}\n\n${dialogueHtml(gc, m.words)}`;
+    if (gc.tip_ru) text += `\n\n${V(ctx, "advice", { tip: esc(gc.tip_ru) })}`;
     await throttle();
     const msg = await ctx.reply(text, { parse_mode: "HTML", reply_markup: kb as never });
     dlgTextByUser.set(u.tg_id, { chatId: msg.chat.id, msgId: msg.message_id });
@@ -663,12 +668,16 @@ async function renderSummary(ctx: Context, u: UserRow): Promise<void> {
   const v = lessonV5(u.micro_id!);
   const m = microById(u.micro_id!)!;
   const wasDone = db.prepare("SELECT 1 FROM progress WHERE tg_id = ? AND micro_id = ?").get(u.tg_id, m.id);
+  const wasFast = modeOf(u.tg_id, m.id) === "fast";
   if (!wasDone) { markCompleted(u.tg_id, m.id); logEvent(u.tg_id, "lesson_completed"); logEvent(u.tg_id, "day_active"); }
+  if (wasFast) seedFastLesson(u.tg_id, m.id);
   setUser(u.tg_id, { assumed_ready: 1 });
   const streak = updateStreak(u.tg_id);
   const next = nextPlannedLesson(u.tg_id, u.goal ?? "self", new Set(completedMicros(u.tg_id)));
   const nu = transition(u.tg_id, { state: "PROGRESS", micro_id: null, step: null, picks: "{}" });
-  await replyHtml(ctx, V(ctx, "summary", { can_do: esc(v.title_ru), streak, words: m.words.length }));
+  let text = V(ctx, "summary", { can_do: esc(v.title_ru), streak, words: m.words.length });
+  if (wasFast) text += "\n" + V(ctx, "fast_summary_note");
+  await replyHtml(ctx, text);
   await maybeBonusPack(ctx, nu, m.parent);
   if (next) {
     const nm = microById(next);
@@ -751,9 +760,20 @@ async function startNextLesson(ctx: Context, u: UserRow): Promise<void> {
   const next = nextPlannedLesson(tg, u.goal ?? "self", new Set(completedMicros(tg)));
   if (!next) { await replyHtml(ctx, V(ctx, "all_done"), menu); return; }
   if (await maybeStartRemedial(ctx, u)) return;
-  await replyHtml(ctx, V(ctx, "first_lesson"));
-  logEvent(tg, "lesson_started");
-  startLesson(tg, next);
+  const mode = modeOf(tg, next);
+  await replyHtml(ctx, V(ctx, mode === "fast" ? "first_lesson_fast" : "first_lesson"));
+  logEvent(tg, `lesson_started_${mode}:${next}`);
+  startLesson(tg, next, mode);
+  return renderStep(ctx, getUser(tg)!);
+}
+
+/** Fast-fail (ошибка SI/DRILL в fast-уроке): mode=full, completed снят, переделка полным. */
+async function fastFailLesson(ctx: Context, u: UserRow): Promise<void> {
+  const tg = u.tg_id;
+  const micro = u.micro_id!;
+  fastFail(tg, micro);
+  startLesson(tg, micro, "full");
+  await replyHtml(ctx, V(ctx, "fast_fail"));
   return renderStep(ctx, getUser(tg)!);
 }
 
@@ -930,6 +950,7 @@ async function onBuilderToken(ctx: Context, iStr: string): Promise<void> {
     }
     const fb = V(ctx, ok ? "praise" : "wrong", { full: esc(full), why: esc(why) });
     await editQ(ctx, fb);
+    if (!ok && bc.kind === "drill" && modeOf(u.tg_id, micro) === "fast") return fastFailLesson(ctx, getUser(u.tg_id)!);
     const nu = getUser(u.tg_id)!;
     const more = bc.drillIdx! + 1 < v.drill.length;
     const nextLabel = more ? "Дальше →" : (bc.kind === "rem" ? "К уроку →" : "Про себя →");
@@ -1491,8 +1512,13 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
     const ok = opt === q.correct_index;
     const answer = q.options_ru[q.correct_index];
     const why = `в диалоге: «${esc(gc.dialogue.find((l) => l.ru === answer)?.zh ?? answer)}»`;
-    const nu = transition(tg, { step: "done" });
     await editQ(ctx, V(ctx, ok ? "praise" : "wrong", { full: esc(answer), why }));
+    if (modeOf(tg, u.micro_id!) === "fast") {
+      // fast: без WORDS/NOTES — сразу применение формы к смыслу (SI)
+      const nu = transition(tg, { state: "NOTES", step: "si" });
+      return renderSi(ctx, nu);
+    }
+    const nu = transition(tg, { step: "done" });
     await replyHtml(ctx, "К словам урока:", btnKb(nu, [["К словам →", "q:W:0"]]));
     return;
   }
@@ -1532,8 +1558,9 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
     const ok = opt === v.si.correct_index;
     const full = v.si.options_ru[v.si.correct_index];
     const why = `форма ${v.si.target_form}: ${shortWhy(v.grammar.explain)}`;
-    const nu = transition(tg, { step: "sd" });
     await editQ(ctx, V(ctx, ok ? "praise" : "wrong", { full: esc(full), why: esc(why) }));
+    if (!ok && modeOf(tg, u.micro_id!) === "fast") return fastFailLesson(ctx, getUser(tg)!);
+    const nu = transition(tg, { step: "sd" });
     await replyHtml(ctx, "Теперь подстановочная цепочка →", btnKb(nu, [["К упражнению →", "q:D:0"]]));
     return;
   }

@@ -471,12 +471,14 @@ export function canonicalRationale(goal: string, profile?: Profile): string {
   return full;
 }
 
-export function newCanonicalPlan(goal: string, completed: Set<string>, profile?: Profile): PlanData {
+export function newCanonicalPlan(goal: string, completed: Set<string>, profile?: Profile, fastMicros?: Iterable<string>): PlanData {
   const order = lessonOrder();
+  const fast = new Set(fastMicros);
   return {
     version: 8,
     order,
-    modes: Object.fromEntries(order.map((id) => [id, "full" as LessonMode])),
+    // placement НЕ режет темы: все 51 grammar-micro в плане; proven → fast, остальные → full.
+    modes: Object.fromEntries(order.map((id) => [id, (fast.has(id) ? "fast" : "full") as LessonMode])),
     skips: [],
     pacing: { lessons_per_day: 1, review_density: "normal" },
     goal_pack: null,
@@ -511,16 +513,17 @@ export async function buildPlan(
   tgId: number,
   profile: Profile,
   completed: Set<string>,
-  rationaleExtra = ""
+  rationaleExtra = "",
+  fastMicros?: Iterable<string>
 ): Promise<PlanData> {
   void tgId; void rationaleExtra;
-  const plan = newCanonicalPlan(profile.goal_domain, completed, profile);
+  const plan = newCanonicalPlan(profile.goal_domain, completed, profile, fastMicros);
   if (profile.goal_domain && profile.goal_domain !== "self") logEvent(tgId, `plan_canonical_${profile.goal_domain}`);
   return plan;
 }
 
-export function fallbackPlan(goal: string, completed: Set<string>, profile?: Profile): PlanData {
-  return newCanonicalPlan(goal, completed, profile);
+export function fallbackPlan(goal: string, completed: Set<string>, profile?: Profile, fastMicros?: Iterable<string>): PlanData {
+  return newCanonicalPlan(goal, completed, profile, fastMicros);
 }
 
 export function setPlan(tgId: number, plan: PlanData): void {
@@ -600,10 +603,19 @@ export function pacingRu(p: Pacing): string {
   return `${lpd}, ${rd}`;
 }
 
+/** Режимы уроков в человекочитаемом виде для /plan (fast — placement, full — остальные). */
+export function modesSummaryRu(plan: PlanData): string {
+  const fast = plan.order.filter((id) => plan.modes[id] === "fast");
+  const total = plan.order.length;
+  if (!fast.length) return `full: все ${total} уроков (~5 мин)`;
+  const shown = fast.slice(0, 10).join(", ") + (fast.length > 10 ? ` …ещё ${fast.length - 10}` : "");
+  return `fast: ${fast.length} (~3 мин: ${shown}); full: ${total - fast.length} (~5 мин)`;
+}
+
 export function planSummaryText(plan: PlanData): string {
   const topics = planTopicsRu(plan).slice(0, 8).join("\n");
   const more = planTopicsRu(plan).length > 8 ? `\n… и ещё ${planTopicsRu(plan).length - 8} тем` : "";
-  return `${plan.rationale}\n\nТемп: ${pacingRu(plan.pacing)}.\n\nПлан тем:\n${topics}${more}`;
+  return `Режимы: ${modesSummaryRu(plan)}.\nТемп: ${pacingRu(plan.pacing)}.\n\nПлан тем:\n${topics}${more}`;
 }
 
 // ---------- /plan <текст>: детерминированный запрос (pacing/skips/packs) ----------

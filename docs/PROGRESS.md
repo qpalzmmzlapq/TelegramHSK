@@ -40,19 +40,33 @@
   1092 клипа (439 новых edge Xiaoxiao A / Yunxi B, 653 skip по хэшу из
   manifest v3, 376 сирот v7 удалено, fail=0). [7.17] ЗАКРЫТ: validate теперь
   1 ошибка — только [7.15] компоненты 68.6% (Блок 4). SMOKE OK, tsc 0.
+- **Блок 3 (fast-mode) — ЗАВЕРШЁН**: fast-урок TEXT(s2)→detail→SI→DRILL→SELF
+  (без WARMUP/WORDS/NOTES, ~3 мин); placement НЕ режет темы — proven-уроки
+  mode=fast (НЕ completed), остальные full; fast-fail на ошибке SI/DRILL →
+  mode=full + completed снят + переделка полным; слова fast-урока → SRS
+  source="assumed" (due +24ч, проверка с 2-го урока через WARMUP,
+  assumed-ошибка → uncomplete + mode=full); /plan — modes+rationale;
+  /plan <текст> — детерминированно (pacing/skips/pack, без ИИ); «💡 Совет
+  Вики» рендерится после текста (text-only); юнит-тесты `npm run test`
+  (8 групп: fast-fail→full, assumed-гейт, /plan-детерминизм…) + smoke секция 11;
+  PILOT.md — 3 пилота (full 7 шагов / fast 4 шага / bonus+совет).
+  tsc 0, validate 1 (только [7.15]), SMOKE OK, UNIT OK.
 
-**Осталось:** Блок 3 (fast-mode FSM, goal packs, адаптивный тест, /plan,
-юнит-тесты), 4 (NOTES contrast/freq_err_ru, WORDS 🧩 ≥80% → [7.15]),
+**Осталось:** Блок 4 (NOTES contrast/freq_err_ru, WORDS 🧩 ≥80% → [7.15]),
 5 (валидатор → 0), 7 (AI-аудит → AUDIT.md), 8 (доки + FINAL_REPORT
 10 live-test + final commit + push). Остаток validate: только [7.15] (Блок 4).
 
-**Точные следующие команды (Блок 3):**
-1. Читай §Блок 3 в этой же спеке (PROGRESS, чек-лист): fast-урок
-   TEXT+detail→SI→DRILL→SELF (без WARMUP/WORDS/NOTES), fast-fail → mode=full,
-   /plan modes+rationale, /plan <текст> детерминированно, fallback без ИИ.
+**Точные следующие команды (Блок 4):**
+1. Читай §Блок 4 в этой же спеке (PROGRESS, чек-лист): NOTES — якорь→noticing→
+   объяснение + КОНТРАСТНАЯ ПАРА + «Частая ошибка»; SI со стимулом-аудио;
+   DRILL 2–3 шага (≥1 паттерн прошлого урока, prompt уникален); WORDS:
+   🧩 ≥80% реальные компоненты (сейчас 68.6% = [7.15]), ≤3 интерактивных;
+   SELF L1–L6 (L5 GigaChat advisory); любой фидбек = вердикт+форма+RU+причина;
+   ≥8 похвал; WARMUP P1/P2/P3; бюджет full ≤12 экранов (~5 мин), fast ~3 мин;
+   SUMMARY ≥5 шаблонов.
 2. Приёмка: `npm run content:build && npx tsc --noEmit && npm run validate`
-   (допустим остаток [7.15]) + `npm run smoke` + юнит-тесты.
-3. Коммит «flow v8 block 3: …» + пометка PROGRESS.
+   (остаток 0) + `npm run test` + `npm run smoke`.
+3. Коммит «flow v8 block 4: …» + пометка PROGRESS.
 
 **НЕЗАКОММИЧЕННОГО НЕТ** (worktree чист).
 
@@ -239,6 +253,34 @@ engine совпали по хэшу), 376 сирот (старое v7 аудио
 Приёмка: tsc 0, validate 1 (только [7.15] = Блок 4), SMOKE OK. [7.17] TTS
 закрыт.
 
+**Блок 3 (fast-mode) — ЗАВЕРШЁН.** (1) `src/fastmode.ts` (новый модуль,
+тестируется без bot.ts): `modeOf`/`setMode` (план v8: proven placement →
+fast, остальные full; placement НЕ помечает completed и НЕ режет темы),
+`fastFail` (mode=full + completed снят + событие fast_fail:<id>),
+`seedFastLesson` (слова+правила fast-урока → SRS source="assumed",
+due +24ч). (2) `fsm.startLesson(tg, id, mode)`: fast → TEXT/step "s2"
+(диалог+текст сразу, без WARMUP/stage1/gist/WORDS/NOTES), full (default) →
+WARMUP/"wu". (3) Fast-урок ~3 мин: TEXT(s2, +detail) → SI → DRILL → SELF →
+SUMMARY; после dq в fast переход NOTES/"si" (в full — WORDS). Fast-fail
+ошибкой на SI или DRILL → mode=full, completed снят, переделка полным
+(fastFailLesson в bot.ts: единая точка из SI-ответа и drill-builder);
+SELF-ошибку fast-fail НЕ вызывает. (4) assumed-гейт: assumed_ready=0 пока
+нет нового completed; due +24ч; assumed-ошибка в WARMUP → uncomplete +
+mode=full (уже было в v7 — теперь и для fast-слова). (5) /plan: план v8
+показывает «Режимы: fast: N (~3 мин: …); full: M (~5 мин)» (modesSummaryRu)
++ rationale (план больше не дублирует rationale в тексте); /plan <текст> —
+детерминированный парсер pacing/skips/packs (без ИИ, modes не трогает).
+(6) «💡 Совет Вики» (tip_ru) теперь РЕНДЕРИТСЯ после текста (s2, text-only,
+в TTS-манифест не входит) — раньше поле существовало, но не выводилось.
+(7) Юнит-тесты `npm run test` (scripts/_test_unit.ts, 8 групп / 27 PASS:
+plan proven→fast, modesSummaryRu, startLesson fast/full, fast-fail→full
+с снятием completed и возвратом урока в план, fast-fail mid-lesson/без плана,
+seedFastLesson+dueItems-гейт, getPlan roundtrip, /plan-детерминизм);
+smoke секция 11 (fast-сценарии на temp-БД). (8) `gen_docs.ts` переписан:
+PILOT.md v8 — 3 пилота (full 7 шагов / fast 4 шага + fast-fail /
+bonus-pack+совет). Приёмка: content:build 51, tsc 0, validate 1 (только
+[7.15] = Блок 4), UNIT OK, SMOKE OK.
+
 ## Чек-лист блоков v8
 
 - [x] Блок 1. Полный силлабус HSK1: curriculum.ts — 15 тем / 51 микро /
@@ -262,7 +304,7 @@ engine совпали по хэшу), 376 сирот (старое v7 аудио
       batch2/5 L04b–L06c + batch3/5 L07a–L09c + batch4/5 L10a–L12c +
       batch5/5 L13a–L15a) — 0 ошибок по L01a–L15a (51/51 каст-события);
       дальше TTS по хэшу (Блок 6).
-- [ ] Блок 3. Онбординг и планы полного покрытия: PLAN = 100% grammar-micro
+- [x] Блок 3. Онбординг и планы полного покрытия: PLAN = 100% grammar-micro
       для каждого пользователя (placement НЕ режет темы, даёт mode=fast);
       fast-урок (~3 мин): TEXT+detail→SI→DRILL→SELF (без WARMUP-вопроса/WORDS/
       NOTES); unproven = full (7 шагов); fast-fail на SI/DRILL ошибке →

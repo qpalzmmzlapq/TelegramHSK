@@ -42,6 +42,7 @@ const { shouldRemind, isQuietHour, findRemedialRef } = await import("../src/rete
 const { MICRO, selfKnown } = await import("../src/data/bot/curriculum.js");
 const { keyOfDialogue, keyOf, keyOfVoice } = await import("../src/audio.js");
 const onb = await import("../src/onboarding.js");
+const fastmode = await import("../src/fastmode.js");
 const { PLACEMENT_BANK } = await import("../src/data/bot/placement_bank.js");
 const { POOLS } = await import("../src/data/bot/copy.js");
 const { hasComponents } = await import("../src/data/bot/components.js");
@@ -259,6 +260,27 @@ const { hasComponents } = await import("../src/data/bot/components.js");
   addBonus(db, tg9, w0[0]);
   const bi = srs.getItem(db, tg9, "word", "w" + w0[0]);
   ok("packs: addBonus → srs source=bonus due≈+24ч", !!bi && bi.source === "bonus" && (Date.parse(bi.due_at) - Date.now()) / 3_600_000 > 23);
+}
+
+// 11. fast-mode (Блок 3): placement → fast, fast-fail → full, слова → assumed
+{
+  const tg = 110;
+  fsm.ensureUser(tg);
+  const prof = onb.fallbackProfile("work", 2, "база");
+  const plan = await onb.buildPlan(tg, prof, new Set(), "", new Set(["L01a", "L01b"]));
+  onb.setPlan(tg, plan);
+  ok("fast: план — proven fast, остальные full", plan.modes["L01a"] === "fast" && plan.modes["L01b"] === "fast" && plan.modes["L05a"] === "full" && plan.order.length === MICRO.length);
+  fsm.startLesson(tg, "L01a", "fast");
+  ok("fast: startLesson → TEXT/s2 (без WARMUP)", fsm.getUser(tg)!.state === "TEXT" && fsm.getUser(tg)!.step === "s2");
+  fastmode.fastFail(tg, "L01a");
+  ok("fast: fast-fail → mode=full", fastmode.modeOf(tg, "L01a") === "full");
+  fsm.startLesson(tg, "L01a", fastmode.modeOf(tg, "L01a"));
+  ok("fast: переделка полным → WARMUP/wu", fsm.getUser(tg)!.state === "WARMUP" && fsm.getUser(tg)!.step === "wu");
+  fastmode.seedFastLesson(tg, "L01a");
+  const nAssumed = (db.prepare("SELECT COUNT(*) AS n FROM srs_items WHERE tg_id = ? AND source = 'assumed'").get(tg) as { n: number }).n;
+  ok("fast: слова fast-урока → SRS assumed (due +24ч)", nAssumed > 0 && srs.dueItems(db, tg, 0).length === 0, `n=${nAssumed}`);
+  const summary = onb.planSummaryText(onb.getPlan(tg)!);
+  ok("fast: /plan показывает режимы (modes+rationale)", summary.includes("full") && summary.includes("Темп:"));
 }
 
 try { db.close(); } catch { /* ignore */ }
