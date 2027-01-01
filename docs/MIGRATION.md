@@ -1,6 +1,18 @@
-# MIGRATION — схема БД v5 и переразбиение 71 → 49 → 48 микроуроков
+# MIGRATION — схема БД v6 и переразбиение 71 → 49 → 48 микроуроков
 
-## v5 (актуальная)
+## v6 (актуальная)
+
+`PRAGMA user_version = 6`. Миграция v5→v6 выполняется при старте (`src/db.ts`),
+идемпотентно:
+- `users.plan_json` переписывается в **план v7** (flow v7, единый канонический
+  маршрут): `{version:7, order: [48 id в порядке MICRO], skips, pacing{
+  lessons_per_day, review_density}, goal_pack, packs_shown, rationale,
+  source:"canonical"}`. Пacing/goal_pack/packs_shown сохраняются из старого
+  плана; битый план пересоберётся на лету (getPlan → null → канонический).
+- `progress`, `completed`, SRS и `answers_log` НЕ трогаются.
+- Схемы таблиц не менялись (новые поля `users`/таблицы появились в v5).
+
+## v5 (история)
 
 `PRAGMA user_version = 5`. Миграция выполняется при старте (`src/db.ts`),
 идемпотентно: `CREATE TABLE IF NOT EXISTS`, затем `ALTER TABLE ADD COLUMN`.
@@ -40,6 +52,6 @@
 - Слова ребалансированы до 5–8 контентных слов на микроурок (переносы: 您→L01c,
   认识→L01b, 同学/女士→L03c, 口/几→L04a, 天→L12b, 中午→L07b, 外边→L12a,
   牛奶/面包/包子/菜/饺子/早饭→L14, 水果/东西→L15a и др.).
-- `GOAL_ORDER.study` = `[5,6,7,8,9,11,10,12,13,14,15]` (чтобы `在`/`里` шли
-  раньше темы 9); порядок тем для пользователя задаёт персональный план
-  (`users.plan_json`), fallback — `lessonOrder(goal)`.
+- В flow v7 `GOAL_ORDER` и AI-reordering тем убраны: порядок тем канонический
+  (база 1–4 первой, далее порядок MICRO); `/plan <текст>` меняет только
+  pacing/skips/bonus-pack (детерминированный парсер).

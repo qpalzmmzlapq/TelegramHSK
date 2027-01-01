@@ -15,7 +15,7 @@
    `[ai] oauth 400 ...`, а онбординг сработает через эвристический fallback.
 3. `npm ci`
 4. dev: `npm run dev`. Продакшен: `npm run build && npm start` (pm2).
-5. Аудио уже в репо (`assets/audio/`, 1554 mp3 + `manifest.json`). Регенерация:
+5. Аудио уже в репо (`assets/audio/`, 925 mp3 + `manifest.json`). Регенерация:
    `npm run tts` (edge-tts: `zh-CN-XiaoxiaoNeural` женский / `zh-CN-YunxiNeural`
    мужской; fallback youdao/google/baidu с pitch-shift для Б, чтобы голоса были
    различимы; темп ~0.9×, паузы 250 мс (тишина edge обрезается), целые диалоги с паузами 400 мс).
@@ -24,8 +24,8 @@
 
 ```bash
 npm run typecheck   # tsc --noEmit → 0
-npm run validate    # все уроки × 4 цели + банк + аудио-манифест → exit 0
-npm run smoke       # миграция v5, AI-онбординг (mock), план, SELF/ролевая, SRS, ремедиация, retention
+npm run validate    # все уроки + банк + аудио-манифест → exit 0
+npm run smoke       # миграция v6, AI-онбординг (mock), план, SELF/ролевая, SRS, ремедиация, retention
 npm run metrics     # DAU/WAU, активация, D1/D7, воронка, онбординг, AI fallback, ремедиация
 npm run content:build # src/data/bot/goals/*.json → lessons_content.ts
 npm run docs:gen    # docs/SCHEMA_example.json + docs/PILOT.md из контента
@@ -38,20 +38,29 @@ npm run docs:gen    # docs/SCHEMA_example.json + docs/PILOT.md из контен
   защита от инъекций) строит профиль → адаптивный тест 5–8 заданий из
   `placement_bank.ts` (понимание диалога/реплики, пропуск в контексте, уместная
   реплика — НЕ «переведи слово»; адаптация уровня ±1; кэш заданий в БД) →
-  персональный план (`users.plan_json`) с обоснованием: ИИ выбирает порядок тем
-  5..15, код проверяет i+1-осуществимость (`orderParentsFeasible`), база 1–4
-  первой. `claimed_level=0` — без теста: мягкая тон-разминка → план с урока 1.
+  персональный план: ОДИН канонический маршрут (v7) — порядок тем зафиксирован
+  грамматикой (база 1–4 первой, далее порядок MICRO), без AI-reordering; план
+  v7 `{version:7, order, skips, pacing, goal_pack, rationale}`.
+  `claimed_level=0` — без теста: мягкая тон-разминка → план с урока 1.
   Если ИИ недоступен/ответил невалидно — `heuristicProfile(text)` (работа/
   путешествия/учёба/для себя + уровень) ведёт к тому же плану; кнопки
   цели/уровня — только если текст не распознан. `/plan` — показать,
-  `/plan <текст>` — перестроить.
-- **Урок v5**: staged listening (сначала аудио без текста + gist-вопрос, кнопка
-  «Показать текст сразу»; потом текст + detail-вопрос); слова с якорями,
-  аудио и 🧩-компонентами (реальные, из CHISE IDS); noticing (выбор формулировки
-  правила) + builder; structured input (si) на смысл целевой формы; drill с
-  interleaving и финальной трансформацией (≠ builder); SELF — мини-ролевая на
-  2 хода с recast и скелетом без канонического ответа; разнообразие форматов и
-  бюджет ≤12 вопросов.
+  `/plan <текст>` — детерминированный парсер: «двое/быстрее» → 2 урока в день,
+  «медленнее» → 1, «больше повторений» → review_density, «пропусти <тема>»,
+  «бонус <тема>» (грамматический порядок не меняется).
+- **Урок v7**: ОДИН канонический диалог на урок (цель = flavor: роль партнёра
+  в SELF + строка-фрейм в WARMUP); staged listening: аудио без текста →
+  stage1-аудио-подсчёт «Сколько раз прозвучит «X»?» → gist → текст → detail
+  **без перевода** (zh + пиньинь, сообщение с переводом удаляется); слова с
+  якорями, аудио и 🧩-компонентами (реальные, из CHISE IDS); noticing
+  (выбор формулировки правила) + builder; structured input (si) на смысл
+  целевой формы; drill с interleaving и финальной трансформацией (≠ builder);
+  SELF — мини-ролевая на 2 хода с recast и скелетом без канонического ответа;
+  разнообразие форматов и бюджет ≤12 вопросов; ≥1 закрытая аудио-задача в
+  WORDS.
+- **Бонус-паки**: после SUMMARY — «🎁 Бонус под твою цель» (4 цели × 11 тем,
+  3–5 слов вне curriculum; 🔊 аудио + «➕ В мои слова» → SRS source="bonus");
+  не входят в i+1, не обязательны.
 - **SRS**: математика прежняя (ошибка → +24ч/1/0; верно → ×2 до 16; архив
   interval≥16 && streak≥4; `answers_log`); warmup SRS-first (assumed только со
   2-го урока/после нового урока, первый урок без жёсткого провала); `/errors`
@@ -61,7 +70,7 @@ npm run docs:gen    # docs/SCHEMA_example.json + docs/PILOT.md из контен
   (NOTES+si+drill, ~3 мин) перед следующим уроком, не чаще 1 раза/7 дней.
 - **Надёжность**: per-user очередь, `state_version` в callback'ах, builder-picks
   в БД, `bot.catch`, graceful SIGTERM, legacy-состояния → WARMUP без потери
-  `completed`, миграция БД v5.
+  `completed`, миграция БД v6.
 - **Удержание**: streak 🔥, `/today` (план дня), напоминания (тихие часы 22–09,
   24–72ч, раз в день, ≤20 msg/s), `all_done`, `/help`, `/reset`, `/tones`,
   события и `npm run metrics`.
@@ -82,14 +91,15 @@ Cron (ежедневно 03:30):
 30 3 * * * cd /root/TelegramHSK && ./scripts/backup.sh >> /var/log/vika-backup.log 2>&1
 ```
 
-## Схема БД (v5)
+## Схема БД (v6)
 
 `users` (+ `picks`, `state_version`, `streak`, `last_active_date`, `reminders`,
 `tz_offset`, `tones_weak`, `layout_shown`, `plan_date`, `last_reminder_date`,
-`plan_json`, `profile_json`, `placement_json`, `assumed_ready`), `progress`,
-`srs_items` (+ `source`), `answers_log`, `homework_checks`, `audio_cache`,
-`events`, `ai_cache`, `remedial_log`. Миграция `user_version=5` + `ALTER TABLE`
-+ L15b→L15a / g15a1→g15b1 (`docs/MIGRATION.md`).
+`plan_json` (v7 канонический), `profile_json`, `placement_json`,
+`assumed_ready`), `progress`, `srs_items` (+ `source`), `answers_log`,
+`homework_checks`, `audio_cache`, `events`, `ai_cache`, `remedial_log`.
+Миграция `user_version=6`: v5→v6 — plan_json → v7 (completed не трогаем);
+v4→v5 — L15b→L15a / g15a1→g15b1 (`docs/MIGRATION.md`).
 
 ## Логи — памятка
 

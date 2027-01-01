@@ -29,7 +29,7 @@
       с curriculum); карточка «🎁 Бонус под твою цель» после SUMMARY (🔊 +
       «➕ В мои слова» → srs_items source="bonus"); i+1 = канонический префикс +
       слова урока.
-- [ ] Блок 2. Переписать ВСЕ 48 диалогов (substantial): арк opening →
+- [x] Блок 2. Переписать ВСЕ 48 диалогов (substantial): арк opening →
       information-gap → реакция → micro-исход; длина по третям (5–7 / 7–9 /
       9–12); ≥1 уточняющий вопрос + ответ следующей репликой; ≥1 живая реакция;
       ответ с новым контентным словом; финал = исход; без echo-pairs /
@@ -37,7 +37,7 @@
       сторон (1–2 строки); все слова урока в диалоге, якоря пересчитаны, ≥1
       рециклинг; comprehension/SI/builder/drill от нового диалога; TTS (оба
       голоса, duration, целый диалог).
-- [ ] Блок 3. Coherence: 3.1 stage 1 = аудио-задача «Сколько раз прозвучит X?»
+- [x] Блок 3. Coherence: 3.1 stage 1 = аудио-задача «Сколько раз прозвучит X?»
       (3 числовых опции, детерминированно, верное не выводится из situation) +
       stage 2 как сейчас с escape; 3.2 DRILL: prompt_ru = русская цель шага
       (уникальна, ≠ builder), фидбек = вердикт + фраза + RU перевод, без
@@ -53,7 +53,7 @@
       3.7 WARMUP P1 due SRS (любой урок) / P2 предыдущий урок (канонический
       порядок) / P3 мягкий preview без провала; assumed со 2-го урока,
       uncomplete assumed только после ≥1 нового completed.
-- [ ] Блок 4. Валидатор (scripts/validate.ts): 4.1 i+1 канонический префикс;
+- [x] Блок 4. Валидатор (scripts/validate.ts): 4.1 i+1 канонический префикс;
       4.2 substantiality (длины по третям, уточняющий Q+ответ рядом, живая
       реакция, ответ с новым словом, исход); 4.3 запреты 2.4 как проверки;
       4.4 stage 1 (верное не из situation + аудио есть); 4.5 drill prompt_ru,
@@ -61,12 +61,13 @@
       фидбек ZH→RU, copyright-blacklists; 4.6 packs (∩curriculum=∅, аудио в
       манифесте); 4.7 адаптация старых проверок под ОДИН диалог. Итог: 0 ошибок,
       сводка здесь.
-- [ ] Блок 5. Аудит всех уроков (батчи 5–10): рубрика (substantiality,
+- [x] Блок 5. Аудит всех уроков (батчи 5–10): рубрика (substantiality,
       naturalness, coherence, situation-acts, task variety, roleplay
       personalization, distractors, idiomatic translations, budget) →
       docs/AUDIT.md (урок|severity|проблема|фикс); blocker/major чиним сразу,
-      validate 0, TTS по хэшу, коммит.
-- [ ] Блок 6. Доки: METHODOLOGY (canonical route, substantial-dialogue spec,
+      validate 0, TTS по хэшу, коммит. — блок 5a (L05a–L10d, 21 урок): blocker 7,
+      major 29, minor 9, info 7 — все blocker/major исправлены.
+- [x] Блок 6. Доки: METHODOLOGY (canonical route, substantial-dialogue spec,
       goal=flavor+packs+pacing), USER_FLOW, PILOT (FULL рендеры 2 уроков: 7
       шагов + bonus-pack + ролевая оба хода), README (/plan /tones /help /reset
       /notifications, packs, canonical route), PROGRESS; docs/FINAL_REPORT.md
@@ -243,6 +244,37 @@
 **Зелёное:** `npm run typecheck` 0; `npm run content:build` 48;
 `npm run validate` — 0 ошибок («VALIDATE OK: уроков 48, слов 301»);
 `npm run smoke` OK; TTS 0 fail (манифест v3, 927 файлов).
-**Дальше:** по чек-листу — Блок 5 (аудит уроков, docs/AUDIT.md) и Блок 6
-(доки + FINAL_REPORT + финальный push). Деплой на VPS — отдельный workflow
+**Блок 5 (аудит L05a–L10d, 21 урок) — завершён:**
+- 3 параллельных аудит-агента (L05a–L06c, L07a–L08c, L08d–L10d) по рубрике;
+  все находки сверялись с исходным JSON до применения (диалоги, CJK-счёты,
+  stage1-подсчёты, i+1-горизонт, SELF-дампы через tsx).
+- Итог: **blocker 7, major 29, minor 9, info 7** — все blocker/major
+  исправлены (таблица в docs/AUDIT.md). Ключевые: L10c stage1-ложное срабатывание
+  (подстрока «这个小» засчитывалось как 这个 → стр. 10 «它小吗?», настоящий
+  счёт = 4); L08d противоречие «是» при Б в больнице; L07a учебная
+  последовательность времени → переписан (7 строк); 11 gist-дистракторов-дуд
+  «Про работу/погоду» → правдоподобные (темы 7–10).
+- **Системный код-дефект, найденный аудитом**: `buildSelfV5` ветка `neg` ставит
+  `a2ru = a_ru` — отрицательный ход 2 SELF наследовал утвердительный RU
+  перевод (recast «我不在这里! / А, Я здесь!»). 34 урока curriculum закрыты
+  SELF_OVERRIDES с явным `a2_ru` (+ 2 вопрос-формы L07d/L09b, +3 расширения
+  L01c/L04b/L10b). Корневая переработка кода — отложена (паттерн оверрайдов
+  валидируется 7.13).
+- `buildAccepts`: guard на замену «两» после «第»/«星期» («第两个», «今天星期两»).
+- TTS по хэшу: −28 сирот, +26 новых/изменённых → **итого 925 файлов**, fail 0.
+- Зелёное после аудита: content:build 48, typecheck 0, validate 0
+  («VALIDATE OK: уроков 48, слов 301»), smoke OK.
+
+**Блок 6 (доки + финал) — завершён:**
+- Доки синхронизированы с v7: METHODOLOGY (canonical route, substantial-dialogue
+  spec, goal=flavor+packs+pacing), USER_FLOW, PILOT (FULL рендеры 2 уроков:
+  7 шагов + bonus-pack + ролевая оба хода, перегенерация docs:gen), README
+  (/plan /tones /help /reset /notifications, packs, canonical route),
+  ARCHITECTURE, MIGRATION.
+- docs/FINAL_REPORT.md переписан под v7: результаты по блокам 1–6, найдено/
+  исправлено (по AUDIT.md: 7/29/9/7), minor/отложено (11 позиций), 8
+  live-test пунктов.
+- **Зелёное на финале:** content:build 48, typecheck 0, validate 0, smoke OK,
+  tts total=925 fail=0, docs:gen.
+**Дальше:** flow v7 завершён (Блоки 1–6). Деплой на VPS — отдельный workflow
 (см. память: server_deployment), по явному запросу.
