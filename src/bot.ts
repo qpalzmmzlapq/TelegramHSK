@@ -100,6 +100,12 @@ async function trackAudio(ctx: Context, tg: number, step: string, res: { ok: boo
   cur.items.push({ chatId: res.msg.chat.id, msgId: res.msg.message_id });
 }
 const stepKey = (u: UserRow): string => `${u.state ?? ""}:${u.step ?? ""}`;
+// Текст диалога с переводом (s2) — удаляем при переходе к вопросу (dq) и на переотрисовке
+const dlgTextByUser = new Map<number, { chatId: number; msgId: number }>();
+async function removeDlgText(ctx: Context, tg: number): Promise<void> {
+  const old = dlgTextByUser.get(tg);
+  if (old) { await ctx.api.deleteMessage(old.chatId, old.msgId).catch(() => {}); dlgTextByUser.delete(tg); }
+}
 const editQ = async (ctx: Context, text: string, markup?: InlineKeyboard): Promise<void> => {
   try { await ctx.editMessageText(text, { parse_mode: "HTML", reply_markup: markup }); }
   catch (e) {
@@ -240,7 +246,8 @@ async function handleFreeText(ctx: Context, u: UserRow, text: string): Promise<v
   const st = initTestState(items, profile);
   await saveTestState(tg, st);
   const nu = transition(tg, { state: "ADAPTIVE_TEST", step: "at" });
-  await replyHtml(ctx, `Поняла: ${profile.motivation || profile.goal_domain}. Соберу короткий адаптивный тест (${Math.min(TEST_LEN, items.length)} заданий на понимание) — без «переведи слово».`);
+  const topics = profile.situations.slice(0, 2).join(", ");
+  await replyHtml(ctx, `Поняла: ${profile.motivation || profile.goal_domain}. Соберу короткий адаптивный тест (${Math.min(TEST_LEN, items.length)} заданий на понимание)${topics ? ` по твоим ситуациям: ${topics}` : ""} — без «переведи слово».`);
   return renderTestQuestion(ctx, nu);
 }
 async function saveTestState(tg: number, st: TestState): Promise<void> {
@@ -468,6 +475,7 @@ async function renderTextStep(ctx: Context, u: UserRow): Promise<void> {
   const st = u.step ?? "s1";
   if (st === "s1") {
     await cleanupAudios(ctx, u.tg_id, stepKey(u));
+    dlgTextByUser.delete(u.tg_id);
     const kb = new InlineKeyboard();
     kb.text(BTN.listened, cb(u, "q:TXT:listen")).row();
     kb.text(BTN.again, cb(u, "au:dlg")).text(BTN.show_text, cb(u, "q:TXT:esc"));
@@ -482,13 +490,18 @@ async function renderTextStep(ctx: Context, u: UserRow): Promise<void> {
   }
   if (st === "s2") {
     await cleanupAudios(ctx, u.tg_id, stepKey(u));
+    await removeDlgText(ctx, u.tg_id);
     const kb = rowKb(u, [[BTN.again, "au:dlg"], [V(ctx, "text_to_detail"), "q:TXT:detail"]]);
-    await replyHtml(ctx, `${V(ctx, "text_situation", { situation: esc(gc.situation) })}\n\n${V(ctx, "text_stage2")}\n\n${dialogueHtml(gc, m.words)}`, kb);
+    const text = `${V(ctx, "text_situation", { situation: esc(gc.situation) })}\n\n${V(ctx, "text_stage2")}\n\n${dialogueHtml(gc, m.words)}`;
+    await throttle();
+    const msg = await ctx.reply(text, { parse_mode: "HTML", reply_markup: kb as never });
+    dlgTextByUser.set(u.tg_id, { chatId: msg.chat.id, msgId: msg.message_id });
     await sendDlgAudio(ctx, u, v, gc, true);
     return;
   }
   if (st === "dq") {
     await cleanupAudios(ctx, u.tg_id, stepKey(u));
+    await removeDlgText(ctx, u.tg_id);
     const q = gc.comprehension[0];
     await replyHtml(
       ctx,

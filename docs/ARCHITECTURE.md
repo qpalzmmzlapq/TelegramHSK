@@ -18,13 +18,18 @@ Legacy-состояния (`HOOK/PATTERN/DIALOGUE/THEORY/LISTENING/PRACTICE/HOME
   `[ai] oauth/chat/fallback` без секретов, событие `ai_fallback`).
 - `src/onboarding.ts`: свободный текст → `parseProfile` (20с, retry, строгий/
   толерантный JSON-профиль, `ai_cache`); при сбое — `heuristicProfile(text)`
-  (работа/путешествия/учёба/для себя + уровень) → `claimed_level=0` (без теста,
-  `ZERO_SOFT`) или `ADAPTIVE_TEST` из `placement_bank.ts` (48 заданий,
-  адаптация ±1, кэш в `users.placement_json`) → `provenMicros` → `completed` +
-  `seedAssumed` + `users.assumed_ready=0` → `buildPlan`: ИИ отдаёт
-  `parent_order` 5..15 + rationale, `orderParentsFeasible` подбирает
-  i+1-осуществимый порядок тем и разворачивает в micro_id (база 1–4 первой);
-  fallback — `lessonOrder(goal)`; результат в `users.plan_json`.
+  (работа/путешествия/учёба/для себя + уровень). Персонализация детерминированная
+  (работает без ИИ): токены текста пользователя (`profileTokens`, стоп-список,
+  совпадение 3-символьных префиксов) → `microRelevance`/`rankedParents`.
+  `claimed_level=0` — без теста (`ZERO_SOFT`); иначе `ADAPTIVE_TEST` из
+  `placement_bank.ts` (48 заданий, старт по заявленному уровню, задание уровня
+  выбирается по релевантности к тексту профиля, ±1 адаптация, кэш
+  `users.placement_json`) → `provenMicros` → `completed` + `seedAssumed` +
+  `users.assumed_ready=0` → `buildPlan`: ИИ отдаёт `parent_order` 5..15 +
+  rationale; без ИИ — `fallbackPlan`: темы 5..15 ранжируются по релевантности
+  к тексту (`rankedParents`) и проходят тот же `orderParentsFeasible` (i+1) +
+  финальный `planRespectsHorizon`; без совпадений — `lessonOrder(goal)`.
+  Результат в `users.plan_json`.
 - `/plan [текст]` — показать/перестроить (та же проверка i+1); при сбое ИИ
   сохраняется текущий план.
 - Скрипты: `scripts/build_content.ts` (`npm run content:build`),
@@ -40,7 +45,8 @@ Legacy-состояния (`HOOK/PATTERN/DIALOGUE/THEORY/LISTENING/PRACTICE/HOME
   «🔁 Ещё раз» / «🙈 Показать текст сразу»; `gq` — gist (3 варианта);
   `s2` — текст построчно + аудио с полным caption + кнопка «К деталям»;
   `dq` — detail-вопрос: диалог показывается повторно **без перевода**
-  (zh + пиньинь, `dialogueHtml(..., false)`), ответ из ru-строк.
+  (zh + пиньинь, `dialogueHtml(..., false)`), сообщение s2 с переводом
+  удаляется (трекинг `dlgTextByUser`), ответ из ru-строк.
 - **WORDS**: якоря, 🔊 по кнопке, 🧩 компоненты (CHISE IDS), интерактив ≤2
   (`wordTasks`: форматы zh_ru / ru_zh / audio_zh / odd, ротация по id урока).
 - **NOTES**: noticing (3 формулировки) → builder (picks в `users.picks`) → SI
