@@ -20,7 +20,7 @@ import {
 } from "./fsm.js";
 import { lessonOrder } from "./order.js";
 import {
-  parseProfile, fallbackProfile, composeTest, composeTestDeterministic, initTestState, currentTestItem,
+  parseProfile, heuristicProfile, fallbackProfile, composeTest, composeTestDeterministic, initTestState, currentTestItem,
   answerTest, provenMicros, buildPlan, fallbackPlan, setPlan, getPlan, nextPlannedLesson, planSummaryText,
   planTopicsRu, validatePlanShape, TEST_LEN, type Profile, type TestState, type PlanData,
 } from "./onboarding.js";
@@ -213,7 +213,12 @@ async function showFallbackLevel(ctx: Context): Promise<void> {
 async function handleFreeText(ctx: Context, u: UserRow, text: string): Promise<void> {
   const tg = u.tg_id;
   await replyHtml(ctx, V(ctx, "analyzing"));
-  const profile = await parseProfile(tg, text);
+  let profile = await parseProfile(tg, text);
+  let source = "ai";
+  if (!profile) {
+    profile = heuristicProfile(text);
+    source = "heuristic";
+  }
   if (!profile) {
     logEvent(tg, "onboarding_path:fallback");
     await replyHtml(ctx, V(ctx, "analyze_fail"));
@@ -221,7 +226,7 @@ async function handleFreeText(ctx: Context, u: UserRow, text: string): Promise<v
     return showFallbackGoal(ctx);
   }
   setUser(tg, { profile_json: JSON.stringify(profile), goal: profile.goal_domain, level_start: profile.claimed_level === 0 ? "zero" : "base" });
-  logEvent(tg, `onboarding_path:ai_${profile.claimed_level}`);
+  logEvent(tg, `onboarding_path:${source}_${profile.claimed_level}`);
   if (profile.claimed_level === 0) {
     const plan = await buildPlan(tg, profile, new Set(completedMicros(tg)));
     setPlan(tg, plan);

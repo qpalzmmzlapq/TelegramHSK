@@ -37,12 +37,17 @@ async function getToken(force: boolean, timeoutMs: number, fetchImpl: typeof fet
       },
       body: `scope=${encodeURIComponent(process.env.GIGACHAT_SCOPE ?? "GIGACHAT_API_PERS")}`,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.warn(`[ai] oauth ${res.status}: ${body.slice(0, 240)}`);
+      return null;
+    }
     const j = (await res.json()) as { access_token?: string; expires_at?: number };
     if (!j.access_token) return null;
     tokenCache = { token: j.access_token, expiresAt: j.expires_at ?? Date.now() + 25 * 60_000 };
     return j.access_token;
-  } catch {
+  } catch (e) {
+    console.warn(`[ai] oauth error: ${(e as Error).message}`);
     return null;
   } finally {
     clearTimeout(to);
@@ -114,8 +119,14 @@ export async function aiChat(messages: AiMessage[], opts: AiOpts = {}): Promise<
       } finally {
         clearTimeout(to);
       }
-      if (res.status === 401) { tokenCache = null; lastErr = "401"; continue; }
-      if (!res.ok) { lastErr = `http-${res.status}`; if (res.status >= 500 && attempt < retries) { await sleep(800); continue; } break; }
+      if (res.status === 401) { tokenCache = null; lastErr = "401"; console.warn("[ai] chat 401 (token rejected)"); continue; }
+      if (!res.ok) {
+        lastErr = `http-${res.status}`;
+        const body = await res.text().catch(() => "");
+        console.warn(`[ai] chat ${res.status} model=${process.env.GIGACHAT_MODEL ?? "GigaChat"}: ${body.slice(0, 240)}`);
+        if (res.status >= 500 && attempt < retries) { await sleep(800); continue; }
+        break;
+      }
       const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const text = j?.choices?.[0]?.message?.content ?? null;
       if (text) {
@@ -128,9 +139,11 @@ export async function aiChat(messages: AiMessage[], opts: AiOpts = {}): Promise<
       lastErr = "empty";
     } catch (e) {
       lastErr = (e as Error).name === "AbortError" ? "timeout" : (e as Error).message;
+      console.warn(`[ai] chat error: ${lastErr}`);
     }
   }
   if (opts.tgId) logEvent(opts.tgId, "ai_fallback");
+  console.warn(`[ai] fallback: ${lastErr}`);
   return { text: null, cached: false, error: lastErr };
 }
 

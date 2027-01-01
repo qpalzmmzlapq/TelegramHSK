@@ -109,6 +109,12 @@ listening, SI, noticing, drill interleaving/transform, diversity/бюджет,
 blacklists, дистракторы, компоненты ≥80%, placement_bank, аудио-манифест v3,
 FSM-контракт и события). Итог: **VALIDATE OK, 0 нарушений**.
 
+### Доп. фикс — анализ опыта и целей без ИИ
+- `heuristicProfile(text)` в `src/onboarding.ts`: детерминированный разбор
+  свободного текста (цель, ситуации, уровень, known_items, имя) — используется
+  как fallback, если GigaChat недоступен/ответил невалидно; кнопки — только если
+  текст не распознан. `src/ai.ts` логирует причину сбоя без секретов.
+
 ### Блок 8 — Аудит
 `docs/AUDIT.md` обновлён: blocker/major закрыты точечно (клоны диалогов,
 i+1, drill, diversity, SELF, si, explain), остаточные minor перечислены.

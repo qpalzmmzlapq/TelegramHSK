@@ -37,23 +37,96 @@ const GOAL_RU: Record<string, string> = {
 const LEVEL_RU = ["с нуля", "база", "уверенная база"];
 
 export function normalizeClaimed(v: unknown): ClaimedLevel | null {
-  if (v === 0 || v === "0" || v === "zero" || v === "none") return 0;
-  if (v === 1 || v === "basic" || v === "1" || v === "база") return 1;
-  if (v === 2 || v === "intermediate" || v === "2" || v === "средний") return 2;
+  if (v === 0 || v === 1 || v === 2) return v as ClaimedLevel;
+  const s = String(v ?? "").trim().toLowerCase();
+  if (["0", "zero", "none", "beginner", "с нуля", "нулевой", "с нуля / пара фраз"].includes(s)) return 0;
+  if (["1", "basic", "база", "базовый", "базовый уровень", "elementary"].includes(s)) return 1;
+  if (["2", "intermediate", "advanced", "средний", "средний уровень", "уверенный", "уверенная база", "продвинутый"].includes(s)) return 2;
   return null;
+}
+
+function normalizeGoal(v: unknown): string {
+  const s = String(v ?? "").trim().toLowerCase();
+  if (/work|работ|бизнес|поставщик|офис|карьер/.test(s)) return "work";
+  if (/travel|путеш|туризм|поезд|отпуск/.test(s)) return "travel";
+  if (/study|уч[её]б|учеб|экзам|школ|универ/.test(s)) return "study";
+  if (/self|себя|хобби|личн/.test(s)) return "self";
+  if (/mixed|смеш|разн/.test(s)) return "mixed";
+  return s ? s.slice(0, 40) : "self";
+}
+
+/** Детерминированный разбор свободного текста (fallback, если ИИ недоступен/ответил невалидно). */
+export function heuristicProfile(text: string): Profile | null {
+  const raw = text.trim();
+  if (raw.length < 2) return null;
+  const t = raw.toLowerCase().replace(/ё/g, "е");
+  const goalPatterns: Record<string, RegExp> = {
+    work: /работ|поставщик|бизнес|офис|коллег|компан|переговор|продаж|закуп|клиент|менедж|производ|товар|экспорт|импорт|сделк|склад|логист/g,
+    travel: /путешеств|поездк|отпуск|туризм|лечу|виза|отель|отел|аэропорт|самолет|самолёт|такси|экскурс|тур(?:ы|изм|поездк)?/g,
+    study: /уч[её]б|учусь|школ|универ|институт|курс|экзамен|hsk|студент|преподават|грамматик|изучаю/g,
+    self: /дорам|сериал|фильм|аниме|музык|песн|хобби|для себя|интерес|друз|семь|дети|ребен|игр|культур|кухн/g,
+  };
+  const scores: Record<string, number> = { work: 0, travel: 0, study: 0, self: 0 };
+  for (const [g, re] of Object.entries(goalPatterns)) scores[g] = (t.match(re) ?? []).length;
+  const best = (Object.entries(scores) as [string, number][]).sort((a, b) => b[1] - a[1])[0];
+  const matchedGoal = best[1] > 0 ? best[0] : null;
+  let level: ClaimedLevel | null = null;
+  if (/с нуля|с самого начала|ничего не знаю|не знаю язык|не учил|только начинаю|нулев|beginner|zero/.test(t)) level = 0;
+  else if (/уверенн|свободно|хорошо говор|средний уровень|intermediate|продвинут|давно учу/.test(t)) level = 2;
+  else if (/баз[ауыео]|базов|могу заказать|заказать еду|знаю числа|знаю сч[её]т|простые фразы|basic/.test(t)) level = 1;
+  else if (/пару фраз|несколько фраз|только привет|знаю привет|привет и спасибо|здороваться/.test(t)) level = 0;
+  else if (/учу|изучаю|занимаюсь/.test(t)) level = 0;
+  if (!matchedGoal && level === null) return null;
+  const situations: string[] = [];
+  const kwSituations: [RegExp, string][] = [
+    [/поставщик|закупк|логист|переговор/, "поставщики"],
+    [/работ|офис|коллег|компан/, "работа"],
+    [/путешеств|поездк|отпуск|туризм/, "поездки"],
+    [/отель|отел|аэропорт|такси/, "отель и транспорт"],
+    [/уч[её]б|учусь|универ|школ|курс|экзамен|hsk/, "учёба"],
+    [/дорам|сериал|фильм|аниме/, "дорамы и фильмы"],
+    [/песн|музык/, "музыка"],
+    [/семь|дети|ребен/, "семья"],
+    [/друз|хобби|игр/, "друзья и хобби"],
+  ];
+  for (const [re, label] of kwSituations) if (re.test(t) && !situations.includes(label)) situations.push(label);
+  if (!situations.length) situations.push(matchedGoal ?? "для себя");
+  const known: string[] = [];
+  const addKnown = (re: RegExp, item: string) => { if (re.test(t) && !known.includes(item)) known.push(item); };
+  addKnown(/你好|привет/, "你好");
+  addKnown(/谢谢|спасибо/, "谢谢");
+  addKnown(/числа|сч[её]т|цифр/, "числа");
+  addKnown(/пару фраз|несколько фраз/, "пара фраз");
+  addKnown(/пиньинь|пиньин/, "пиньинь");
+  addKnown(/иероглиф|汉字/, "汉字");
+  const nameM = raw.match(/меня зовут\s+([А-ЯЁA-Z][а-яёa-z]+)/i);
+  return {
+    goal_domain: matchedGoal ?? "self",
+    situations,
+    claimed_level: level ?? 0,
+    known_items: known,
+    motivation: raw.slice(0, 240),
+    name: nameM ? nameM[1] : undefined,
+  };
 }
 
 export function validateProfile(v: unknown): Profile | null {
   if (!v || typeof v !== "object") return null;
-  const o = v as Record<string, unknown>;
-  const lvl = normalizeClaimed(o.claimed_level);
-  if (lvl === null) return null;
-  const goal = typeof o.goal_domain === "string" && o.goal_domain.trim() ? o.goal_domain.trim().slice(0, 60) : "self";
+  let o = v as Record<string, unknown>;
+  for (const wrap of ["profile", "result", "data", "analysis"]) {
+    if (o[wrap] && typeof o[wrap] === "object" && !Array.isArray(o[wrap])) { o = o[wrap] as Record<string, unknown>; break; }
+  }
+  const keys = ["goal_domain", "goal", "situations", "claimed_level", "level", "known_items", "motivation", "name"];
+  if (!keys.some((k) => k in o)) return null;
+  const lvlRaw = o.claimed_level ?? o.level;
+  const lvl = normalizeClaimed(lvlRaw);
+  if (lvlRaw != null && lvl === null) return null;
+  const goal = normalizeGoal(o.goal_domain ?? o.goal ?? "self");
   const situations = Array.isArray(o.situations) ? o.situations.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 80)).slice(0, 6) : [];
   const known = Array.isArray(o.known_items) ? o.known_items.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 60)).slice(0, 20) : [];
   const motivation = typeof o.motivation === "string" ? o.motivation.slice(0, 240) : "";
   const name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 40) : undefined;
-  return { goal_domain: goal, situations, claimed_level: lvl, known_items: known, motivation, name };
+  return { goal_domain: goal, situations, claimed_level: lvl ?? 0, known_items: known, motivation, name };
 }
 
 const PROFILE_SYSTEM = `Ты — Вика, методист китайского HSK 1. Разбери свободный рассказ ученика в СТРОГИЙ JSON профиля.

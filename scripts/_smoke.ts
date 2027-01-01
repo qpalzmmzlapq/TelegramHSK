@@ -92,6 +92,15 @@ const { hasComponents } = await import("../src/data/bot/components.js");
   ok("AI onboarding: validateProfile режет мусор", onb.validateProfile({ claimed_level: "wat" }) === null);
   const fp = onb.fallbackProfile("travel", 0, "с нуля");
   ok("AI onboarding: fallbackProfile", fp.goal_domain === "travel" && fp.claimed_level === 0);
+  const h1 = onb.heuristicProfile("работаю с китайскими поставщиками, знаю пару фраз");
+  ok("heuristic: работа с поставщиками → work/0", !!h1 && h1.goal_domain === "work" && h1.claimed_level === 0, JSON.stringify(h1));
+  const h2 = onb.heuristicProfile("с нуля, хочу смотреть дорамы");
+  ok("heuristic: с нуля/дорамы → self/0", !!h2 && h2.goal_domain === "self" && h2.claimed_level === 0, JSON.stringify(h2));
+  const h3 = onb.heuristicProfile("работаю с поставщиками, знаю базу");
+  ok("heuristic: знаю базу → work/1", !!h3 && h3.goal_domain === "work" && h3.claimed_level === 1, JSON.stringify(h3));
+  const h4 = onb.heuristicProfile("лечу в Китай в отпуск, знаю только привет");
+  ok("heuristic: отпуск/привет → travel/0", !!h4 && h4.goal_domain === "travel" && h4.claimed_level === 0, JSON.stringify(h4));
+  ok("heuristic: пустой текст → null", onb.heuristicProfile("") === null);
 }
 
 // 3. адаптивный тест + план
