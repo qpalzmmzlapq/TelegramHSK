@@ -67,8 +67,20 @@ const DOUBLE_OK = new Set(["妈妈", "爸爸", "谢谢", "哥哥", "弟弟", "�
 const stageLim = (i: number) => (i < 16 ? 7 : i < 32 ? 10 : 14);
 // 4.2: длина диалога по третям курса
 const stageLines = (i: number): [number, number] => (i < 16 ? [5, 7] : i < 32 ? [7, 9] : [9, 12]);
-// 4.2: живые реакции (междометия/короткие эмоциональные реплики)
-const REACT = /哦|哎呀|哇|哈哈|嗯嗯|真的|太好了|不错|厉害|好呀|好哇|太好了|真巧|有意思|好极了|棒|惊讶|没想到|太好了吧|啊|呀|咦|噢|嘿|哟|太好了|太好了/;
+// 4.2: живые реакции. В curriculum нет междометий (а/哦/哇 — вне i+1), поэтому реакция =
+// либо междометий из REACT (для расширения словаря), либо КОРОткая восклицательная
+// реплика, целиком построенная из известных слов, с оценочным корнем (好/很好/太好了/…).
+const REACT = /哦|哎呀|哇|哈哈|嗯嗯|真的|太好了|不错|厉害|好呀|好哇|真巧|有意思|好极了|棒|惊讶|没想到|啊|呀|咦|噢|嘿|哟/;
+const REACT_WORDS = ["好", "很好", "好的", "太好了", "真的", "对", "可以"];
+const isReactLine = (zh: string, known: Set<string>, maxLen: number): boolean => {
+  if (zh.length > 8) return false;
+  if (REACT.test(zh)) return true;
+  if (!/[！!]$/.test(zh)) return false;
+  const n = (zh.match(/[\u3400-\u9fff]/g) ?? []).length;
+  if (n > 4) return false;
+  if (!REACT_WORDS.some((w) => zh.includes(w))) return false;
+  return badRun(zh, known, maxLen) === null;
+};
 
 // глоссы
 {
@@ -234,7 +246,7 @@ MICRO.forEach((m, idx) => {
       if (p.zh === l.zh) err("4.3", `${id}[${i}]: дубль реплики (echo)`);
       if (p.speaker !== l.speaker && /我也有/.test(l.zh) && /有/.test(p.zh)) err("4.3", `${id}[${i}]: параллелизм «${p.zh}»→«${l.zh}»`);
     }
-    if (REACT.test(l.zh) && l.zh.length <= 8) liveReact++;
+    if (isReactLine(l.zh, pre, pmax)) liveReact++;
     if (isQ(l.zh) && i < lines.length - 1 && lines[i + 1].speaker !== l.speaker) {
       answeredQ++;
       if (m.words.some(([zh]) => !FUNC_WORDS.has(zh) && lines[i + 1].zh.includes(zh))) newWordAnswer = true;
