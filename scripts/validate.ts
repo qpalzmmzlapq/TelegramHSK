@@ -1,13 +1,24 @@
-// scripts/validate.ts — валидатор контента v7 (npm run validate): 4.1–4.7.
-// 4.1 i+1 канонический префикс; 4.2 substantiality; 4.3 запреты; 4.4 stage1;
-// 4.5 drill/ролевая/SI/words-аудио; 4.6 packs; 4.7 один диалог на урок.
+// scripts/validate.ts — валидатор контента v8 (npm run validate).
+// 4.1–4.7 (наследие v7): i+1-горизонт, substantiality, запреты, stage1,
+// drill/ролевая/SI/words-аудио, packs, один диалог на урок.
+// Блок 5 (5.1–5.8): 5.1 покрытие плана (order ⊇ все микро, modes full|fast);
+// 5.2 каст (карточки, PROPER-имена, местоимения/род, продолжительность, ≥60% диалогов,
+//   SELF-роль = каст); 5.3 event-дуга (setup/twist/resolution, tip_ru; остальное — 4.2/4.3/7.14);
+// 5.4 i+1-якоря (4.1/7.4/7.12: слова в диалоге, якорь правила, title=builder, 5–8 слов, 1 правило);
+// 5.5 задания (бюджет ≤12, open-book MCQ ≤1, «Собери: Собери:», ZH-фидбек→RU; остальное 4.5/7.8/7.9/7.13);
+// 5.6 пиньин (все zh↔py через pinyin-pro, сандхи 不/一 + whitelist нейтрального,
+//   глоссарий 1 слово = 1 перевод + POS); 5.7 аудио-манифест (советы не озвучиваются,
+//   duration ≥max(0.8с, слогов×0.30с), оба голоса + целый трек, сироты=0,
+//   пакеты озвучены, packs∩curriculum=∅); 5.8 placement_bank (refs, options 4/уникальны/
+//   непустые, ответ выводим через explanation, уровни последовательны).
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pinyin } from "pinyin-pro";
-import { MICRO, WORD_INDEX, ALL_ZH, selfKnown, PROPER } from "../src/data/bot/curriculum.js";
+import { MICRO, WORD_INDEX, ALL_ZH, selfKnown, PROPER, POS_MAP } from "../src/data/bot/curriculum.js";
 import { HSK30_L1_FORMS, HSK30_L1_DEFERRED, hskTokenizable } from "../src/data/bot/hsk30_l1.js";
 import { POOLS } from "../src/data/bot/copy.js";
+import { CAST, CAST_BY_KEY } from "../src/data/bot/cast.js";
 import { lessonV5, commonAllowed, tokenizeZh, slotDiff, negVariant } from "../src/content.js";
 import { lessonOrder } from "../src/order.js";
 import { grammarOptions, wordTasks, isFunctionalWord } from "../src/options.js";
@@ -15,7 +26,7 @@ import { basicSelfCheck, checkSelf } from "../src/selfcheck.js";
 import { hasComponents } from "../src/data/bot/components.js";
 import { PLACEMENT_BANK } from "../src/data/bot/placement_bank.js";
 import { PACK_WORDS, GOAL_PACKS } from "../src/data/bot/goal_packs.js";
-import { validateBankItem } from "../src/onboarding.js";
+import { validateBankItem, newCanonicalPlan, migratePlanToV8 } from "../src/onboarding.js";
 import { keyOf, keyOfVoice, keyOfDialogue } from "../src/audio.js";
 
 const errors: string[] = [];
@@ -59,7 +70,11 @@ function checkPy(ctx: string, zh: string, py: string): void {
     if (gt === L || (PY_ALT[chars[i]]?.includes(gt) && PY_ALT[chars[i]]?.includes(L))) continue;
     if (skel(gt) !== skel(L)) continue;
     const a = tchar(gt), b = tchar(L);
-    if (!a || !b || a === b || chars[i] === "一" || chars[i] === "不") continue;
+    // 5.6: сандхи 不/一 ПРОВЕРЯЕТСЯ — pinyin-pro применяет сандхи в контексте
+    // (不是 → bú shì, 一个 → yí gè). Neutrальный тон — whitelist: нет тонового
+    // знака в даном/ожидаемом слоге → сравнение пропускается (плюс PY_ALT:
+    // 儿 r/er/ér, 了 le/liǎo).
+    if (!a || !b || a === b) continue;
     err("7.14", `${ctx}: тон "${zh}" (${chars[i]}): дано «${gt}», ждём «${L}»`);
   }
 }
@@ -145,6 +160,19 @@ MICRO.forEach((m, idx) => {
   }
   // 3.5/4.5: ≥1 закрытая аудио-задача в WORDS
   if (!wt.some((t) => t.format === "audio_zh" && t.audioText)) err("4.5", `${id}: в WORDS нет аудио-задачи`);
+  // 5.5: WORDS — open-book MCQ ≤1 (audio_zh = закрытая задача)
+  if (wt.filter((t) => t.format !== "audio_zh").length > 1) err("5.5", `${id}: в WORDS open-book MCQ >1`);
+  // 5.5: бюджет full-урока — ≤12 интерактивных вопросов (2 говорения SELF — отдельно);
+  // fast-урок (detail→SI→DRILL→SELF) — ≤8.
+  {
+    const fullQ = 1 /*warmup*/ + 1 /*stage1*/ + 1 /*gist*/ + v.text.comprehension.length /*detail*/
+      + wt.length /*words*/ + 1 /*noticing*/ + 1 /*builder*/ + 1 /*si*/ + v.drill.length /*drill*/;
+    if (fullQ > 12) err("5.5", `${id}: бюджет ${fullQ} >12 интерактивных вопросов (full)`);
+    const fastQ = 1 /*detail*/ + 1 /*si*/ + v.drill.length /*drill*/ + 2 /*self говорения*/;
+    if (fastQ > 8) err("5.5", `${id}: fast-бюджет ${fastQ} >8`);
+  }
+  // 5.5: «Собери: Собери:» — UI сам добавляет «🧩 Собери:»/«Собери фразу:», prompt не дублирует
+  if (/собери/i.test(v.builder.prompt_ru)) err("5.5", `${id}: builder prompt «${v.builder.prompt_ru}» дублирует «Собери»`);
   if (v.drill.length < 2 || v.drill.length > 3) err("7.5", `${id}: drill шагов ${v.drill.length}`);
   // 4.5: prompt_ru drill — уникальные цели шагов
   {
@@ -212,6 +240,24 @@ MICRO.forEach((m, idx) => {
   if (META.test(v.si.stimulus_zh) || v.si.options_ru.some((o) => META.test(o))) err("7.8", `${id}: метаязык si`);
   if (META.test(m.title_ru) || META.test(rule.ru) || META.test(rule.explain) || META.test(rule.formula)) err("7.8", `${id}: метаязык правила`);
   for (const r of FAM_ZH) if (r.test(m.title_zh)) err("7.8", `${id}: blacklist title`);
+  // 5.6: пиньинь SI-стимула (все zh↔py через pinyin-pro)
+  checkPy(`${id} si`, v.si.stimulus_zh, v.si.stimulus_py);
+  // 5.3: event-дуга (v8) — завязка/твист/развязка и «Совет Вики» непустые
+  {
+    const ev = v.text.event;
+    if (!ev?.setup?.trim() || !ev?.twist?.trim() || !ev?.resolution?.trim()) err("5.3", `${id}: event пустой (setup/twist/resolution)`);
+    else for (const [k, s] of Object.entries(ev)) if (s.length > 200) err("5.3", `${id}: event.${k} >200 знаков`);
+    if (!v.text.tip_ru?.trim()) err("5.3", `${id}: нет tip_ru («Совет Вики»)`);
+    else {
+      if (v.text.tip_ru.length > 200) err("5.3", `${id}: tip_ru >200 знаков`);
+      if (META.test(v.text.tip_ru)) err("7.8", `${id}: метаязык tip_ru`);
+    }
+  }
+  // 5.2: каст — валидные ключи и SELF-партнёр = персонаж каста (ru-имя в role)
+  {
+    for (const k of v.text.cast ?? []) if (!CAST_BY_KEY[k]) err("5.2", `${id}: каст-ключ «${k}» неизвестен`);
+    for (const t of v.self.turns) if (!CAST.some((c) => t.role.includes(c.ru))) err("5.2", `${id}: роль SELF «${t.role}» не персонаж каста`);
+  }
 
   // ===== ОДИН канонический диалог (4.7, 4.2, 4.3, 4.4) =====
   const gc = v.text;
@@ -351,6 +397,8 @@ MICRO.forEach((m, idx) => {
   const [t1, t2] = v.self.turns;
   for (const [ti, t] of [t1, t2].entries()) {
     if (!t.role || !t.prompt_ru || !t.bot_zh || !t.a_zh || !t.skeleton) err("7.13", `${id} ход${ti + 1}: пустые поля`);
+    // 5.5: любой ZH-фидбек содержит RU (bot/a/recast/react)
+    if (!t.bot_ru?.trim() || !t.a_ru?.trim() || !t.recast_ru?.trim() || !t.react_ru?.trim()) err("5.5", `${id} ход${ti + 1}: ZH-фидбек без RU`);
     if (!t.skeleton.includes("___")) err("7.13", `${id} ход${ti + 1}: скелет без ___`);
     if (t.skeleton.includes(t.a_zh) || t.prompt_ru.includes(t.a_zh) || t.role.includes(t.a_zh) || t.bot_zh.includes(t.a_zh)) err("7.13", `${id} ход${ti + 1}: канонический ответ в вопросе`);
     if (!t.recast_zh.includes(t.a_zh)) err("7.13", `${id} ход${ti + 1}: recast без ответа`);
@@ -369,6 +417,74 @@ MICRO.forEach((m, idx) => {
   }
   for (const [zh, py] of m.words) checkPy(`${id} слово`, zh, py);
 });
+
+// 5.1: покрытие плана v8 — order ⊇ все grammar-micro, modes ∈ {full, fast} на каждый.
+// fast-fail → full (mode=full + completed снят) — юнит-тесты `npm run test` (Блок 3).
+{
+  const ids = MICRO.map((m) => m.id);
+  const ord = lessonOrder();
+  if (ord.length !== ids.length || new Set(ord).size !== ord.length) err("5.1", `lessonOrder: ${ord.length} (ждём ${ids.length} уникальных)`);
+  for (const id of ids) if (!ord.includes(id)) err("5.1", `${id} нет в lessonOrder`);
+  const plan = newCanonicalPlan("travel", new Set(["L01a"]));
+  if (plan.version !== 8) err("5.1", `plan.version ${plan.version} != 8`);
+  if (JSON.stringify(plan.order) !== JSON.stringify(ord)) err("5.1", "plan.order != канонический порядок (не все микро)");
+  if (Object.keys(plan.modes).length !== ids.length) err("5.1", `modes заданы на ${Object.keys(plan.modes).length}/${ids.length} микро`);
+  for (const [id, mode] of Object.entries(plan.modes)) if (mode !== "full" && mode !== "fast") err("5.1", `${id}: mode «${mode}» (не full/fast)`);
+  if (plan.plan?.some((x) => x.micro_id === "L01a")) err("5.1", "plan содержит completed-урок");
+  if ((plan.plan?.length ?? 0) !== ids.length - 1) err("5.1", `plan.length ${plan.plan?.length} (ждём ${ids.length - 1})`);
+  const fastPlan = newCanonicalPlan("work", new Set(), undefined, ["L03a", "L05c"]);
+  if (fastPlan.modes.L03a !== "fast" || fastPlan.modes.L05c !== "fast" || fastPlan.modes.L02a !== "full") err("5.1", "fastMicros не применяет modes");
+  const mig = migratePlanToV8({ order: ids.slice(0, 40), skips: ["L99x"], pacing: { lessons_per_day: 2, review_density: "high" } }, "study");
+  if (mig.version !== 8 || JSON.stringify(mig.order) !== JSON.stringify(ord)) err("5.1", "migratePlanToV8: order не полный канонический");
+  for (const [id, mode] of Object.entries(mig.modes)) if (mode !== "full") err("5.1", `migrate ${id}: mode ${mode} (в миграции — full)`);
+  if (mig.skips.length !== 0) err("5.1", "migratePlanToV8: неизвестные skips не отброшены");
+}
+
+// 5.2: каст — инвариантность карточек, продолжительность, местоимения, ≥60% диалогов.
+{
+  if (CAST.length !== 5) err("5.2", `каст ${CAST.length} (ждём 5)`);
+  const keys = new Set<string>();
+  const properNames = new Set(PROPER.map(([zh]) => zh));
+  const wordsOf = (s: string) => s.split(/[^а-яА-ЯёЁ]+/).filter(Boolean);
+  const M_W = ["студент", "одногруппник", "ученик", "официант", "брат", "сын"];
+  const F_W = ["студентка", "одногруппница", "ученица", "официантка", "подруга", "сестра", "дочь"];
+  for (const c of CAST) {
+    if (keys.has(c.key)) err("5.2", `каст-ключ дубль ${c.key}`);
+    keys.add(c.key);
+    if (c.name.length < 2 || !c.pinyin.trim() || !c.ru.trim() || !c.nationality.trim() || !c.occupation.trim()) err("5.2", `${c.key}: пустое поле карточки`);
+    if (c.gender !== "m" && c.gender !== "f") err("5.2", `${c.key}: gender «${c.gender}»`);
+    if (c.age < 16 || c.age > 80) err("5.2", `${c.key}: возраст ${c.age}`);
+    if (c.facts.length < 2) err("5.2", `${c.key}: фактов ${c.facts.length} (<2)`);
+    if (!properNames.has(c.name)) err("5.2", `${c.key}: имя «${c.name}» не в PROPER`);
+    checkPy(`каст ${c.key}`, c.name, c.pinyin);
+    // местоимения/род: род relation-слова в карточке совпадает с полом персонажа
+    const txt = `${c.occupation} ${c.relations.join(" ")} ${c.facts.join(" ")}`;
+    const wd = wordsOf(txt);
+    const flagged = c.gender === "f" ? M_W : F_W;
+    for (const w of flagged) if (wd.includes(w)) err("5.2", `${c.key}: «${w}» — ${c.gender === "f" ? "мужской" : "женский"} род при персонаже-${c.gender === "f" ? "женщине" : "мужчине"}`);
+  }
+  const use = new Map<string, number>();
+  let withCast = 0;
+  for (const m of MICRO) {
+    const cs = lessonV5(m.id).text.cast ?? [];
+    if (cs.length === 2) withCast++;
+    for (const k of cs) use.set(k, (use.get(k) ?? 0) + 1);
+  }
+  console.log(`cast: ${withCast}/${MICRO.length} диалогов с кастом (${Math.round(100 * withCast / MICRO.length)}%)`);
+  if (withCast / MICRO.length < 0.6) err("5.2", `каст в ${Math.round(100 * withCast / MICRO.length)}% диалогов (<60%)`);
+  for (const c of CAST) {
+    const n = use.get(c.key) ?? 0;
+    if (n < 2) err("5.2", `${c.key} (${c.name}): ${n} диалог(а) — персонаж не рекуррентный (продолжительность)`);
+  }
+}
+
+// 5.6: глоссарий — 1 слово = 1 перевод (7.14 выше) + POS (POS_MAP на все слова).
+{
+  const uniq = new Set(MICRO.flatMap((m) => m.words.map((w) => w[0])));
+  const miss = [...uniq].filter((zh) => !POS_MAP[zh]);
+  if (miss.length) err("5.6", `без POS: ${miss.join(", ")}`);
+  console.log(`POS: ${uniq.size - miss.length}/${uniq.size}`);
+}
 
 // компоненты ≥80%
 {
@@ -415,6 +531,15 @@ MICRO.forEach((m, idx) => {
     if (!MICRO.find((m) => m.id === it.micro)) err("7.18", `${it.id}: micro ${it.micro}`);
     if (META.test(it.stimulus_zh + it.question_ru + it.options.join(" "))) err("7.8", `${it.id}: метаязык`);
     for (const r of FAM_ZH) if (r.test(it.stimulus_zh)) err("7.8", `${it.id}: blacklist`);
+    // 5.8: ответ выводим (explanation объясняет верный вариант), options 4/непустые
+    if (!it.explanation_ru.trim()) err("5.8", `${it.id}: нет explanation (ответ не выводим)`);
+    if (it.options.length !== 4 || it.options.some((o) => !o.trim())) err("5.8", `${it.id}: options (ждём 4 непустых)`);
+  }
+  // 5.8: уровень последователен (1 → 2 → 3)
+  let prevLvl = 0;
+  for (const it of PLACEMENT_BANK) {
+    if (it.level < prevLvl) err("5.8", `${it.id}: level ${it.level} после ${prevLvl}`);
+    prevLvl = it.level;
   }
   for (const t of ["dialogue", "gap", "reply"]) if (!types.has(t)) err("7.18", `bank нет типа ${t}`);
   console.log(`placement_bank: ${PLACEMENT_BANK.length}`);
@@ -490,19 +615,25 @@ MICRO.forEach((m, idx) => {
         if (engines.size < 2) err("7.17", `диалог ${e.lesson}: голоса не различимы (${[...engines].join(",")})`);
       } else {
         const sy = Math.max(1, syll(e.text));
-        const min = Math.max(0.5, sy * 0.30) * 1000;
-        if (dur < min) err("7.17", `${e.kind} ${e.text.slice(0, 20)}: ${dur} < ${Math.round(min)}`);
+        // 5.7: duration min = max(0.8с, слогов×0.30с) (tts.ts гарантирует паддингом)
+        const min = Math.max(0.8, sy * 0.30) * 1000;
+        if (dur < min) err("5.7", `${e.kind} ${e.text.slice(0, 20)}: ${dur} < ${Math.round(min)}`);
       }
     }
-    // сироты: файлы без ожидания
+    // 5.7: «Совет Вики» (tip_ru) НЕ озвучивается — в манифесте не встречается
+    for (const m of MICRO) {
+      const tip = lessonV5(m.id).text.tip_ru;
+      if (tip?.trim() && Object.values(man.files).some((f) => f.text === tip)) err("5.7", `${m.id}: tip_ru озвучен (в манифесте)`);
+    }
+    // сироты: файлы без ожидания (5.7: строго 0)
     const expected = new Set([...exp.keys()]);
     let orphans = 0;
     for (const f of readdirSync(AUDIO_DIR)) {
       if (!f.endsWith(".mp3")) continue;
       const k = f.slice(0, -4);
-      if (!expected.has(k)) { orphans++; if (orphans <= 5) err("7.17", `сирота ${f}`); }
+      if (!expected.has(k)) { orphans++; err("5.7", `сирота ${f}`); }
     }
-    if (orphans > 5) err("7.17", `сирот всего ${orphans}`);
+    console.log(`аудио: ${Object.keys(man.files).length} файлов, сирот ${orphans}`);
   }
 }
 
