@@ -36,18 +36,23 @@
     «你喝茶吗»).
 
 **БЛОК 2 ЗАВЕРШЁН (все 51 диалог переписан в каст-события, commit `1cf328a`).**
+- **Блок 6 (TTS по хэшу) — ЗАВЕРШЁН** (commit `7dfc541`): `npm run tts` —
+  1092 клипа (439 новых edge Xiaoxiao A / Yunxi B, 653 skip по хэшу из
+  manifest v3, 376 сирот v7 удалено, fail=0). [7.17] ЗАКРЫТ: validate теперь
+  1 ошибка — только [7.15] компоненты 68.6% (Блок 4). SMOKE OK, tsc 0.
 
-**Осталось:** TTS по хэшу (Блок 6), дальше Блоки 4/5/7/8. Остаток validate
-(не Блок 2): [7.15] компоненты 68.6% (Блок 4), [7.17] TTS (Блок 6).
+**Осталось:** Блок 3 (fast-mode FSM, goal packs, адаптивный тест, /plan,
+юнит-тесты), 4 (NOTES contrast/freq_err_ru, WORDS 🧩 ≥80% → [7.15]),
+5 (валидатор → 0), 7 (AI-аудит → AUDIT.md), 8 (доки + FINAL_REPORT
+10 live-test + final commit + push). Остаток validate: только [7.15] (Блок 4).
 
-**Точные следующие команды (Блок 6 — TTS по хэшу, затем Блоки 3/4/5/7/8):**
-1. `npm run tts` — перегенерировать аудио по хэшу (новые каст-диалоги);
-   manifest v3, edge-tts А/B, trim + паузы.
-2. `npm run content:build && npx tsc --noEmit && npm run validate`
-   — после TTS [7.17] должен уйти; остаток допустим: [7.15] (Блок 4).
-3. Далее Блок 3 (fast-mode FSM, goal packs, адаптивный тест, /plan, юнит-тесты),
-   4 (NOTES contrast/freq_err_ru, WORDS 🧩 ≥80%), 5 (валидатор → 0),
-   7 (AI-аудит → AUDIT.md), 8 (доки + FINAL_REPORT 10 live-test + final commit + push).
+**Точные следующие команды (Блок 3):**
+1. Читай §Блок 3 в этой же спеке (PROGRESS, чек-лист): fast-урок
+   TEXT+detail→SI→DRILL→SELF (без WARMUP/WORDS/NOTES), fast-fail → mode=full,
+   /plan modes+rationale, /plan <текст> детерминированно, fallback без ИИ.
+2. Приёмка: `npm run content:build && npx tsc --noEmit && npm run validate`
+   (допустим остаток [7.15]) + `npm run smoke` + юнит-тесты.
+3. Коммит «flow v8 block 3: …» + пометка PROGRESS.
 
 **НЕЗАКОММИЧЕННОГО НЕТ** (worktree чист).
 
@@ -226,6 +231,14 @@ L15a wang/anna (фрукты/память: 还/和/再/水果/东西/跟/记得/
 **[7.4]×42 закрыт полностью.** Остаток (не Блок 2): [7.15] 68.6% (Блок 4),
 [7.17] TTS (Блок 6).
 
+**Блок 6 (TTS по хэшу) — ЗАВЕРШЁН (commit `7dfc541`).** `npm run tts`:
+1092 клипа — 439 сгенерировано (edge-tts zh-CN-XiaoxiaoNeural A /
+zh-CN-YunxiNeural B, rate −10%, trim −45dB, паузы 250мс, мин. длительность
+по слогам, диалоги = склейка edge-mix), 653 skipped (manifest v3: text+voice+
+engine совпали по хэшу), 376 сирот (старое v7 аудио) удалено, fail=0.
+Приёмка: tsc 0, validate 1 (только [7.15] = Блок 4), SMOKE OK. [7.17] TTS
+закрыт.
+
 ## Чек-лист блоков v8
 
 - [x] Блок 1. Полный силлабус HSK1: curriculum.ts — 15 тем / 51 микро /
@@ -297,6 +310,9 @@ L15a wang/anna (фрукты/память: 还/和/再/水果/东西/跟/记得/
       validate 0 → 3 пилота в docs/PILOT.md (full-урок, fast-урок,
       bonus-pack+совет). FSM/очередь/state_version/pace-кнопки не сломаны,
       legacy→WARMUP. Коммит.
+      ПРОГРЕСС: конвейер+TTS ГОТОВ (commit `7dfc541`: 1092 клипа, [7.17]
+      закрыт); пилоты — после Блока 3 (fast-урок), validate 0 — после Блока
+      4 ([7.15] 68.6%).
 - [ ] Блок 7. AI-аудит всех уроков батчами 5–10 (GigaChat), рубрика:
       содержательность, естественность («носитель так скажет?»),
       продолжительность (факты каста), рециклинг-видимость, полезность
