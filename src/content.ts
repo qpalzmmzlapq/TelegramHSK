@@ -1,22 +1,28 @@
-// src/content.ts — схема контента урока v5 (материализация из curriculum + goals/*.json).
-// 4 оригинальных варианта цели (situation, dialogue, gist, detail, anchors), слова с якорями
-// и компонентами, 1 правило + noticing, builder, structured input (si), drill с interleaving
-// и финальной трансформацией, SELF — мини-ролевая на 2 хода с accepts и recast.
+// src/content.ts — схема контента урока v7 (материализация из curriculum + goals/*.json).
+// ОДИН канонический диалог на урок (situation, dialogue, gist, stage1, detail, anchors);
+// цель — только flavor (роль партнёра в SELF + строка-фрейм); слова с якорями
+// и компонентами, 1 правило + noticing, builder, structured input (si), drill с
+// interleaving и финальной трансформацией, SELF — мини-ролевая на 2 хода.
+// i+1 = канонический префикс MICRO + слова урока.
 import { createHash } from "node:crypto";
 import { pinyin } from "pinyin-pro";
 import { MICRO, WORD_INDEX, microById, allowedUpTo, type W, type G } from "./data/bot/curriculum.js";
-import { CONTENT, GOALS, type Goal, type Line, type SiData } from "./data/bot/lessons_content.js";
+import { CONTENT, type Line, type SiData, type Stage1Data } from "./data/bot/lessons_content.js";
 import { charHint, hasComponents } from "./data/bot/components.js";
 import { hash, rotate, pickN, esc } from "./ui.js";
-import { lessonOrder } from "./order.js";
+
+export type Goal = "travel" | "work" | "study" | "self";
+export const GOALS: Goal[] = ["travel", "work", "study", "self"];
 
 export interface DialogueLine { speaker: "А" | "Б"; zh: string; py: string; ru: string; }
 export interface GistQ { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
 export interface ComprehensionQ { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
+export interface Stage1Q { word: string; q_ru: string; options: [string, string, string]; correct_index: number; }
 export interface GoalContent {
   situation: string;
   dialogue: DialogueLine[];
   gist: GistQ;
+  stage1: Stage1Q;
   comprehension: ComprehensionQ[];
   anchors: { rule: string; words: Record<string, string> };
 }
@@ -24,7 +30,7 @@ export interface WordV5 { zh: string; py: string; ru: string; anchor: string; co
 export interface NoticingQ { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
 export interface SiV5 {
   stimulus_zh: string; stimulus_py: string; audio_ref: string;
-  options_ru: [string, string, string]; correct_index: number; target_form: string;
+  options_ru: [string, string, string]; correct_index: number; target_form: string; why_ru: string;
 }
 export interface DrillStep { prompt_ru: string; tokens: string[]; answer: string[]; g: string; kind: "slot" | "transform"; }
 export interface RoleTurn {
@@ -37,13 +43,13 @@ export interface RoleTurn {
 }
 export interface SelfV5 {
   a_zh: string; a_ru: string; skeleton: string; accepts: string[];
-  turns: Record<Goal, [RoleTurn, RoleTurn]>;
+  turns: [RoleTurn, RoleTurn];
 }
 export interface GrammarEx { id: string; correct: string; wrong: string[]; }
 export interface LessonV5 {
   id: string; parent: number; title_zh: string; title_ru: string; focus: string;
   words: WordV5[]; grammar: G; ruleAnchor: string;
-  goals: Record<Goal, GoalContent>;
+  text: GoalContent;
   noticing: NoticingQ;
   builder: { prompt_ru: string; tokens: string[]; answer: string[]; g: string };
   si: SiV5;
@@ -52,6 +58,20 @@ export interface LessonV5 {
   grammarEx: GrammarEx;
   summary: string;
 }
+
+/** Роль партнёра в SELF-ролевой и строка-фрейм (goal = flavor, flow v7). */
+export const GOAL_ROLE: Record<Goal, { role: string; bot_zh: string; bot_ru: string; action: string }> = {
+  travel: { role: "портье в отеле", bot_zh: "你好！", bot_ru: "Здравствуйте!", action: "Скажи портье" },
+  work: { role: "коллега", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи коллеге" },
+  study: { role: "однокурсник", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи однокурснику" },
+  self: { role: "друг", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи другу" },
+};
+export const GOAL_FRAME: Record<Goal, string> = {
+  travel: "Общаемся, как в поездке.",
+  work: "Общаемся, как на работе.",
+  study: "Общаемся, как однокурсники.",
+  self: "Общаемся, как друзья.",
+};
 
 export const ALL_ZH: Set<string> = new Set(Object.values(WORD_INDEX).map((w) => w[0]));
 const MAX_WLEN = Math.max(...Object.keys(WORD_INDEX).map((k) => k.slice(1).length));
@@ -78,18 +98,13 @@ export function autoPy(zh: string): string {
   return pinyin(zh, { toneType: "symbol", type: "array", nonZh: "removed" }).join(" ");
 }
 
+/** i+1 v7: канонический префикс — слова всех уроков MICRO до данного (без слов урока). */
 export function commonAllowed(microId: string): Set<string> {
-  const inter = new Set<string>();
-  let first = true;
-  for (const goal of GOALS) {
-    const ord = lessonOrder(goal);
-    const idx = ord.indexOf(microId);
-    const prefix = new Set(ord.slice(0, idx + 1));
-    const words = new Set(MICRO.filter((m) => prefix.has(m.id)).flatMap((m) => m.words.map((w) => w[0])));
-    if (first) { for (const w of words) inter.add(w); first = false; }
-    else for (const w of [...inter]) if (!words.has(w)) inter.delete(w);
-  }
-  return inter;
+  const idx = MICRO.findIndex((m) => m.id === microId);
+  if (idx < 0) return new Set();
+  const out = new Set<string>();
+  for (const m of MICRO.slice(0, idx)) for (const [zh] of m.words) out.add(zh);
+  return out;
 }
 
 const OTHER_RU: string[] = ["Хорошо.", "Спасибо.", "Привет!", "До свидания.", "Понятно.", "Ладно.", "Всё в порядке."];
@@ -130,7 +145,9 @@ const ADJ_NEG = ["大", "小", "新", "冷", "热", "便宜", "贵", "漂亮", "
 function transformTokens(tokens: string[], allowed: Set<string>): { tokens: string[]; kindLabel: string } | null {
   const has = (t: string) => tokens.includes(t);
   if (has("有") && allowed.has("没有")) return { tokens: tokens.map((t) => (t === "有" ? "没有" : t)), kindLabel: "отрицание" };
-  if (has("没有") && allowed.has("有")) return { tokens: tokens.map((t) => (t === "没有" ? "有" : t)), kindLabel: "утверждение" };
+  if (has("没有") && allowed.has("有")) {
+    return { tokens: tokens.map((t) => (t === "没有" ? "有" : t)), kindLabel: "утверждение" };
+  }
   if (has("是") && allowed.has("不")) {
     const i = tokens.indexOf("是"); const c = [...tokens]; c.splice(i, 0, "不");
     return { tokens: c, kindLabel: "отрицание" };
@@ -357,13 +374,6 @@ function skeletonOf(a: string, m: { words: W[] }): string {
   return [...toks.slice(0, idx), "___", ...toks.slice(idx + 1)].join("");
 }
 
-const GOAL_ROLE: Record<Goal, { role: string; bot_zh: string; bot_ru: string; action: string }> = {
-  travel: { role: "портье в отеле", bot_zh: "你好！", bot_ru: "Здравствуйте!", action: "Скажи портье" },
-  work: { role: "коллега", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи коллеге" },
-  study: { role: "однокурсник", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи однокурснику" },
-  self: { role: "друг", bot_zh: "你好！", bot_ru: "Привет!", action: "Скажи другу" },
-};
-
 export interface SelfOverride { a_zh: string; a_ru: string; accepts: string[]; a2_zh?: string; a2_ru?: string }
 const SELF_OVERRIDES: Record<string, SelfOverride> = {
   L01a: { a_zh: "你好，谢谢", a_ru: "Привет, спасибо", accepts: ["你好谢谢", "谢谢你", "你好", "谢谢"], a2_zh: "谢谢你", a2_ru: "Спасибо тебе" },
@@ -395,29 +405,24 @@ function buildSelfV5(m: { id: string; title_zh: string; title_ru: string; words:
   else if (q && q !== a_zh) { a2 = q; a2ru = `${a_ru}?`; kind2 = "q"; }
   else if (altAcc) { a2 = altAcc; a2ru = a_ru; kind2 = "alt"; }
   else { a2 = a_zh + "吗"; a2ru = `${a_ru}?`; kind2 = "q"; }
-  if (ov?.a2_zh) { a2 = ov.a2_zh; a2ru = ov.a2_ru ?? a_ru; kind2 = "alt"; }
   const a2_ru = a2ru;
   const skeleton2 = skeletonOf(a2, m);
   const accepts2 = buildAccepts(a2, m, allowed);
-  const turns = {} as Record<Goal, [RoleTurn, RoleTurn]>;
-  for (const g of GOALS) {
-    const r = GOAL_ROLE[g];
-    const why2 = kind2 === "neg" ? "А теперь скажи с отрицанием" : kind2 === "q" ? "Теперь задай вопрос" : "Скажи по-другому";
-    turns[g] = [
-      {
-        role: r.role, bot_zh: r.bot_zh, bot_ru: r.bot_ru,
-        prompt_ru: `${r.action}: «${a_ru}».`, skeleton, a_zh, a_ru, accepts,
-        recast_zh: `${a_zh}！`, recast_ru: `А, ${a_ru}!`,
-        react_zh: "好！谢谢！", react_ru: "Хорошо! Спасибо!",
-      },
-      {
-        role: r.role, bot_zh: "好。", bot_ru: "Хорошо.",
-        prompt_ru: `${why2}: «${a2_ru}».`, skeleton: skeleton2, a_zh: a2, a_ru: a2_ru, accepts: accepts2,
-        recast_zh: `${a2}！`, recast_ru: `А, ${a2_ru}!`,
-        react_zh: "很好！谢谢！", react_ru: "Отлично! Спасибо!",
-      },
-    ];
-  }
+  const why2 = kind2 === "neg" ? "А теперь скажи с отрицанием" : kind2 === "q" ? "Теперь задай вопрос" : "Скажи по-другому";
+  const turns: [RoleTurn, RoleTurn] = [
+    {
+      role: "партнёр", bot_zh: "你好！", bot_ru: "Здравствуйте!",
+      prompt_ru: `Скажи: «${a_ru}».`, skeleton, a_zh, a_ru, accepts,
+      recast_zh: `${a_zh}！`, recast_ru: `А, ${a_ru}!`,
+      react_zh: "好！谢谢！", react_ru: "Хорошо! Спасибо!",
+    },
+    {
+      role: "партнёр", bot_zh: "好。", bot_ru: "Хорошо.",
+      prompt_ru: `${why2}: «${a2_ru}».`, skeleton: skeleton2, a_zh: a2, a_ru: a2_ru, accepts: accepts2,
+      recast_zh: `${a2}！`, recast_ru: `А, ${a2_ru}!`,
+      react_zh: "很好！谢谢！", react_ru: "Отлично! Спасибо!",
+    },
+  ];
   return { a_zh, a_ru, skeleton, accepts, turns };
 }
 
@@ -450,7 +455,7 @@ function genWrongs(correct: string, tokens: string[], allowed: Set<string>, othe
   if (tokens.includes("二") && allowed.has("两")) { const c = [...tokens]; c[c.indexOf("二")] = "两"; add(c); }
   if (tokens.length >= 3) {
     add([...tokens.slice(0, -2), tokens[tokens.length - 1], tokens[tokens.length - 2]]);
-    add([tokens[0], tokens[2], tokens[1], ...tokens.slice(3)]);
+    add([...tokens[0], tokens[2], tokens[1], ...tokens.slice(3)]);
   }
   if (cands.length < 3) {
     const pool = [...allowed].filter((w) => !tokens.includes(w));
@@ -483,26 +488,15 @@ export function lessonV5(microId: string): LessonV5 {
   for (const [zh] of m.words) common.add(zh);
   const otherTitles = new Set(MICRO.filter((x) => x.id !== microId).map((x) => x.title_zh));
 
-  const goals = {} as Record<Goal, GoalContent>;
-  for (const goal of GOALS) {
-    const gd = data.goals[goal];
-    const lines: DialogueLine[] = gd.dialogue.map((l: Line) => ({ speaker: l.s, zh: l.zh, py: autoPy(l.zh), ru: l.ru }));
-    const joined = lines.map((l) => l.zh).join("");
-    const anchorsWords: Record<string, string> = {};
-    for (const [zh] of m.words) anchorsWords[zh] = lines.find((l) => l.zh.includes(zh))?.zh ?? "";
-    const ruleLine = lines.find((l) => l.zh.includes(m.title_zh))?.zh
-      ?? lines.find((l) => l.zh.includes(rule.zh))?.zh ?? joined;
-    goals[goal] = {
-      situation: gd.situation,
-      dialogue: lines,
-      gist: { ...gd.gist, options_ru: [...gd.gist.options_ru] as [string, string, string] },
-      comprehension: makeDetailComprehension(lines, microId + goal),
-      anchors: { rule: ruleLine, words: anchorsWords },
-    };
-  }
+  const lines: DialogueLine[] = data.dialogue.map((l: Line) => ({ speaker: l.s, zh: l.zh, py: autoPy(l.zh), ru: l.ru }));
+  const joined = lines.map((l) => l.zh).join("");
+  const anchorsWords: Record<string, string> = {};
+  for (const [zh] of m.words) anchorsWords[zh] = lines.find((l) => l.zh.includes(zh))?.zh ?? "";
+  const ruleLine = lines.find((l) => l.zh.includes(m.title_zh))?.zh
+    ?? lines.find((l) => l.zh.includes(rule.zh))?.zh ?? joined;
 
   const titleTokens = tokenizeZh(m.title_zh) ?? [m.title_zh];
-  const builder = { prompt_ru: `Собери: «${m.title_ru}»`, tokens: titleTokens, answer: titleTokens, g: rule.id };
+  const builder = { prompt_ru: `«${m.title_ru}»`, tokens: titleTokens, answer: titleTokens, g: rule.id };
   const drill = buildDrillV5(m, titleTokens, common, rule);
   const self = buildSelfV5(m, common);
 
@@ -522,12 +516,12 @@ export function lessonV5(microId: string): LessonV5 {
     options_ru: [...siData.options_ru] as [string, string, string],
     correct_index: siData.correct_index,
     target_form: siData.target_form,
+    why_ru: siData.why_ru || `Форма «${siData.target_form}»: ${rule.ru}`,
   };
 
-  const selfLines = goals.self.dialogue;
   let exCorrect = m.title_zh;
-  const alt = selfLines.find((l) => l.zh !== m.title_zh && l.zh.includes(rule.zh) && tokenizeZh(l.zh, common))
-    ?? selfLines.find((l) => l.zh !== m.title_zh && tokenizeZh(l.zh, common));
+  const alt = lines.find((l) => l.zh !== m.title_zh && l.zh.includes(rule.zh) && tokenizeZh(l.zh, common))
+    ?? lines.find((l) => l.zh !== m.title_zh && tokenizeZh(l.zh, common));
   if (alt) exCorrect = alt.zh;
   let exTokens = tokenizeZh(exCorrect, common) ?? titleTokens;
   let wrong = genWrongs(exCorrect, exTokens, common, otherTitles);
@@ -537,7 +531,7 @@ export function lessonV5(microId: string): LessonV5 {
   }
   const grammarEx: GrammarEx = { id: rule.id, correct: exCorrect, wrong };
 
-  const wordAnchor = goals.self.anchors.words;
+  const wordAnchor = anchorsWords;
   const words: WordV5[] = m.words.map(([zh, py, ru]) => ({
     zh, py, ru, anchor: wordAnchor[zh] ?? "",
     components: [...zh].filter((c) => /[\u3400-\u9fff]/.test(c)).map((ch) => ({ ch, hint: charHint(ch), real: hasComponents(ch) })),
@@ -545,7 +539,16 @@ export function lessonV5(microId: string): LessonV5 {
 
   const res: LessonV5 = {
     id: m.id, parent: m.parent, title_zh: m.title_zh, title_ru: m.title_ru, focus: m.focus,
-    words, grammar: rule, ruleAnchor: goals.self.anchors.rule, goals, noticing, builder, si, drill, self, grammarEx,
+    words, grammar: rule, ruleAnchor: ruleLine,
+    text: {
+      situation: data.situation,
+      dialogue: lines,
+      gist: { ...data.gist, options_ru: [...data.gist.options_ru] as [string, string, string] },
+      stage1: { ...data.stage1, options: [...data.stage1.options] as [string, string, string] },
+      comprehension: makeDetailComprehension(lines, microId),
+      anchors: { rule: ruleLine, words: anchorsWords },
+    },
+    noticing, builder, si, drill, self, grammarEx,
     summary: m.title_ru,
   };
   _cache.set(microId, res);
@@ -557,7 +560,5 @@ for (const m of MICRO) {
   try { const v = lessonV5(m.id); GRAMMAR_EX[v.grammar.id] = v.grammarEx; } catch { /* content ещё не собран */ }
 }
 
-export { GOALS };
-export type { Goal };
 export const LESSON_DATA = CONTENT;
 export const ESC = esc;

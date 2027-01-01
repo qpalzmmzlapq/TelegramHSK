@@ -4,15 +4,16 @@
 import "dotenv/config";
 import { Bot, Context, InlineKeyboard, Keyboard } from "grammy";
 import { db, logEvent, nowIso, todayIso } from "./db.js";
-import { dueItems, answer as srsAnswer, addError, kindOf, getItem, seedAssumed, nextDue, isArchived } from "./srs.js";
+import { dueItems, answer as srsAnswer, addError, addBonus, kindOf, getItem, seedAssumed, nextDue, isArchived } from "./srs.js";
 import { esc, hash, rotate, pickN } from "./ui.js";
 import { sendAudio, keyOfDialogue, keyOf, keyOfVoice } from "./audio.js";
-import { wordFull, wordOptions, wordOptionsZh, grammarOptions, wordTasks } from "./options.js";
+import { wordFull, wordOptions, wordOptionsZh, grammarOptions, wordTasks, bonusWord, bonusWordOptions } from "./options.js";
 import { checkSelf } from "./selfcheck.js";
 import { BOT_PROFILE, BTN, vika } from "./data/bot/copy.js";
+import { packFor, type GoalPack } from "./data/bot/goal_packs.js";
 import { microById, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo, type W } from "./data/bot/curriculum.js";
-import { TONE_PY, TONE_ZH, GOALS, type Goal } from "./data/bot/lessons_content.js";
-import { lessonV5, tokenizeZh, type LessonV5, type GoalContent, type RoleTurn } from "./content.js";
+import { TONE_PY, TONE_ZH } from "./data/bot/lessons_content.js";
+import { lessonV5, tokenizeZh, GOALS, GOAL_ROLE, GOAL_FRAME, type LessonV5, type Goal, type GoalContent, type RoleTurn } from "./content.js";
 import {
   ensureUser, getUser, setUser, transition, markCompleted, uncompleteMicro, startLesson, progressStats,
   GOAL_LABEL, LESSON_STATES, LEGACY_LESSON_STATES, updateStreak, microOfRef, completedMicros,
@@ -22,7 +23,7 @@ import { lessonOrder } from "./order.js";
 import {
   parseProfile, heuristicProfile, fallbackProfile, composeTest, composeTestDeterministic, initTestState, currentTestItem,
   answerTest, provenMicros, buildPlan, fallbackPlan, setPlan, getPlan, nextPlannedLesson, planSummaryText,
-  planTopicsRu, validatePlanShape, TEST_LEN, type Profile, type TestState, type PlanData,
+  planTopicsRu, parsePlanRequest, applyPlanRequest, TEST_LEN, type Profile, type TestState, type PlanData,
 } from "./onboarding.js";
 import { shouldRemind, findRemedialRef as findRemedialRefDb } from "./retention.js";
 
@@ -193,8 +194,8 @@ async function renderZeroSoft(ctx: Context, u: UserRow): Promise<void> {
   });
   await trackAudio(ctx, u.tg_id, stepKey(u), res);
 }
-async function showPlanAndStart(ctx: Context, u: UserRow, plan: PlanData, source: "ai" | "fallback"): Promise<void> {
-  const key = source === "ai" ? "plan_ready" : "plan_fallback";
+async function showPlanAndStart(ctx: Context, u: UserRow, plan: PlanData, source: string): Promise<void> {
+  const key = source === "fallback" ? "plan_fallback" : "plan_ready";
   const nu = transition(u.tg_id, { state: "PROGRESS", step: null, micro_id: null });
   const topics = planTopicsRu(plan).join("\n");
   const text = V(ctx, key, { topics, rationale: esc(plan.rationale) });
@@ -341,7 +342,7 @@ function pickWarmup(u: UserRow): WarmupPlan | null {
     return { step: `q:${kindOf(it.ref_id) === "grammar" ? "g" : "w"}:${it.ref_id}`, kind: kindOf(it.ref_id), ref: it.ref_id, assumed: it.source === "assumed" };
   }
   // P2: предыдущий урок в плане
-  const plan = getPlan(tg)?.order ?? lessonOrder(u.goal ?? "self");
+  const plan = getPlan(tg)?.order ?? lessonOrder();
   const idx = plan.indexOf(u.micro_id ?? "");
   if (idx > 0) {
     const prev = microById(plan[idx - 1]);
@@ -360,8 +361,8 @@ async function renderWarmup(ctx: Context, u: UserRow): Promise<void> {
     await cleanupAudios(ctx, u.tg_id, stepKey(u));
     const w = pickWarmup(u);
     const v = lessonV5(u.micro_id!);
-    const gc = v.goals[goalOf(u)];
-    const intro = V(ctx, "warmup", { situation: esc(gc.situation), can_do: esc(v.title_ru) });
+    const gc = v.text;
+    const intro = V(ctx, "warmup", { situation: esc(gc.situation), can_do: esc(v.title_ru) }) + `\n<i>${GOAL_FRAME[goalOf(u)]}</i>`;
     if (!w) {
       await replyHtml(ctx, `${intro}\n${V(ctx, "warmup_none")}`);
       return goText(ctx, u);
@@ -464,14 +465,14 @@ async function goText(ctx: Context, u: UserRow): Promise<void> {
   return renderTextStep(ctx, nu);
 }
 async function sendDlgAudio(ctx: Context, u: UserRow, v: LessonV5, gc: GoalContent, full: boolean, markup?: InlineKeyboard): Promise<void> {
-  const key = keyOfDialogue(v.id, goalOf(u));
+  const key = keyOfDialogue(v.id);
   const res = await sendAudio(ctx, "", { key, caption: dialogueCaption(gc, full), replyMarkup: markup, fallbackText: "🔊 Аудио диалога недоступно (файл не найден)." });
   await trackAudio(ctx, u.tg_id, stepKey(u), res);
 }
 async function renderTextStep(ctx: Context, u: UserRow): Promise<void> {
   const v = lessonV5(u.micro_id!);
   const m = microById(u.micro_id!)!;
-  const gc = v.goals[goalOf(u)];
+  const gc = v.text;
   const st = u.step ?? "s1";
   if (st === "s1") {
     await cleanupAudios(ctx, u.tg_id, stepKey(u));
@@ -481,6 +482,14 @@ async function renderTextStep(ctx: Context, u: UserRow): Promise<void> {
     kb.text(BTN.again, cb(u, "au:dlg")).text(BTN.show_text, cb(u, "q:TXT:esc"));
     await replyHtml(ctx, `${V(ctx, "text_situation", { situation: esc(gc.situation) })}\n\n${V(ctx, "text_listen")}`);
     await sendDlgAudio(ctx, u, v, gc, false, kb);
+    return;
+  }
+  if (st === "s1q") {
+    await cleanupAudios(ctx, u.tg_id, stepKey(u));
+    const s1 = gc.stage1;
+    const kb = optionsKb(u, s1.options, (o) => `a:TC:${o}`);
+    kb.row().text(BTN.again, cb(u, "au:dlg")).text(BTN.show_text, cb(u, "q:TXT:esc"));
+    await replyHtml(ctx, V(ctx, "text_stage1", { q: esc(s1.q_ru) }), kb);
     return;
   }
   if (st === "gq") {
@@ -552,7 +561,7 @@ function ruleExamples(v: LessonV5, gc: GoalContent): string {
 async function renderNotes(ctx: Context, u: UserRow): Promise<void> {
   await cleanupAudios(ctx, u.tg_id, stepKey(u));
   const v = lessonV5(u.micro_id!);
-  const gc = v.goals[goalOf(u)];
+  const gc = v.text;
   const text = `${V(ctx, "notes_intro", { anchor: esc(v.ruleAnchor) })}\n\n${V(ctx, "noticing_q", { examples: ruleExamples(v, gc) })}`;
   await replyHtml(ctx, text, optionsKb(u, v.noticing.options_ru, (o) => `a:NT:${o}`));
 }
@@ -593,14 +602,15 @@ async function renderDrill(ctx: Context, u: UserRow, i: number, microId?: string
 // ---------- SELF (мини-ролевая 2 хода) ----------
 function selfTurn(u: UserRow, idx: 0 | 1): { turn: RoleTurn; v: LessonV5 } {
   const v = lessonV5(u.micro_id!);
-  return { turn: v.self.turns[goalOf(u)][idx], v };
+  return { turn: v.self.turns[idx], v };
 }
 async function renderSelfTurn(ctx: Context, u: UserRow, idx: 0 | 1): Promise<void> {
   await cleanupAudios(ctx, u.tg_id, stepKey(u));
   const { turn } = selfTurn(u, idx);
   const prof = getProfile(u);
-  const role = prof?.name ? `${turn.role} (${prof.name})` : turn.role;
-  const text = `🗣 ${esc(turn.bot_zh)} — ${esc(turn.bot_ru)}\n\n${V(ctx, "self_role", { role: esc(role), prompt: esc(turn.prompt_ru), skeleton: esc(turn.skeleton) })}`;
+  const base = GOAL_ROLE[goalOf(u)].role;
+  const role = prof?.name ? `${base} (${prof.name})` : base;
+  const text = `🗣 ${esc(turn.bot_zh)} — ${esc(turn.bot_ru)}\n\n${V(ctx, "self_role", { role: esc(role), prompt: esc(turn.prompt_ru), skeleton: esc(turn.skeleton) })}\n<i>${GOAL_FRAME[goalOf(u)]}</i>`;
   await replyHtml(ctx, text, rowKb(u, [[BTN.show_answer, "q:SA"], [BTN.dont_know, "q:SD"]]));
 }
 
@@ -659,12 +669,41 @@ async function renderSummary(ctx: Context, u: UserRow): Promise<void> {
   const next = nextPlannedLesson(u.tg_id, u.goal ?? "self", new Set(completedMicros(u.tg_id)));
   const nu = transition(u.tg_id, { state: "PROGRESS", micro_id: null, step: null, picks: "{}" });
   await replyHtml(ctx, V(ctx, "summary", { can_do: esc(v.title_ru), streak, words: m.words.length }));
+  await maybeBonusPack(ctx, nu, m.parent);
   if (next) {
     const nm = microById(next);
     await replyHtml(ctx, V(ctx, "lesson_done", { next: esc(nm?.title_ru ?? next) }), rowKb(nu, [[BTN.new_lesson, "n:next"], [BTN.errors, "e:go"]]));
   } else {
     await replyHtml(ctx, V(ctx, "all_done"), rowKb(nu, [[BTN.errors, "e:go"], [BTN.today, "d:today"]]));
   }
+}
+
+// ---------- Бонус-пак (цель × тема 5–15), один раз на тему ----------
+async function maybeBonusPack(ctx: Context, u: UserRow, parent: number): Promise<void> {
+  if (parent < 5 || parent > 15) return;
+  const goal = goalOf(u);
+  const plan = getPlan(u.tg_id);
+  if (plan && plan.packs_shown.includes(parent)) return;
+  const pack = packFor(goal, parent);
+  if (!pack) return;
+  if (plan) setPlan(u.tg_id, { ...plan, packs_shown: [...plan.packs_shown, parent] });
+  logEvent(u.tg_id, `bonus_shown_${goal}_${parent}`);
+  const k = new InlineKeyboard();
+  pack.words.forEach((w, i) => {
+    k.text(`🔊 ${w[0]}`, cb(u, `au:bp:${goal}:${parent}:${i}`)).text(`➕ ${w[0]} — ${w[2]}`, cb(u, `bp:${goal}:${parent}:${i}`));
+    k.row();
+  });
+  k.text("Не сейчас", cb(u, "q:BP"));
+  await replyHtml(ctx, V(ctx, "bonus_pack", { title: esc(pack.title_ru) }), k);
+}
+async function onBonusAdd(ctx: Context, goal: string, parent: number, i: number): Promise<void> {
+  const u = getUser(uid(ctx))!;
+  const pack = packFor(goal, parent);
+  if (!pack || i >= pack.words.length) return;
+  const [zh, , ru] = pack.words[i];
+  addBonus(db, u.tg_id, zh);
+  logEvent(u.tg_id, `bonus_added_${goal}_${parent}`);
+  await replyHtml(ctx, V(ctx, "bonus_added", { zh: esc(zh), ru: esc(ru) }));
 }
 
 // ---------- REMEDIAL ----------
@@ -683,7 +722,7 @@ async function maybeStartRemedial(ctx: Context, u: UserRow): Promise<boolean> {
   await replyHtml(ctx, V(ctx, "remedial_intro", { rule: esc(v.grammar.ru) }));
   // noticing-вопрос
   const mini: UserRow = { ...nu, micro_id: micro };
-  const gc = v.goals[goalOf(u)];
+  const gc = v.text;
   await replyHtml(ctx, V(ctx, "noticing_q", { examples: ruleExamples(v, gc) }), optionsKb(mini, v.noticing.options_ru, (o) => `a:RN:${o}`));
   return true;
 }
@@ -693,7 +732,7 @@ async function renderRemedial(ctx: Context, u: UserRow): Promise<void> {
   if (phase === "rd") return renderDrill(ctx, u, parseInt(si ?? "0", 10), micro);
   if (phase === "rn") {
     const v = lessonV5(micro);
-    const gc = v.goals[goalOf(u)];
+    const gc = v.text;
     const mini: UserRow = { ...u, micro_id: micro };
     await replyHtml(ctx, V(ctx, "noticing_q", { examples: ruleExamples(v, gc) }), optionsKb(mini, v.noticing.options_ru, (o) => `a:RN:${o}`));
   }
@@ -759,7 +798,14 @@ async function renderSrs(ctx: Context, u: UserRow): Promise<void> {
   const head = (q: string) => V(ctx, "srs_question", { n: idx + 1, total: refs.length, q });
   if (kind === "word") {
     const w = WORD_INDEX[ref];
-    if (!w) return advanceSrs(ctx, u, true);
+    if (!w) {
+      const b = bonusWord(ref);
+      const o = bonusWordOptions(ref);
+      if (!b || !o) return advanceSrs(ctx, u, true);
+      const q = head(V(ctx, "q_word", { zh: esc(b.zh), py: esc(b.py) }));
+      await replyHtml(ctx, q, optionsKb(u, o.opts, (x) => `a:SF:${idx}:${x}`));
+      return;
+    }
     const o = prod ? wordOptionsZh(ref.slice(1)) : wordOptions(ref);
     const q = head(prod ? V(ctx, "q_word_zh", { ru: esc(w[2]) }) : V(ctx, "q_word", { zh: esc(w[0]), py: esc(w[1]) }));
     await replyHtml(ctx, q, optionsKb(u, o.opts, (x) => `a:SF:${idx}:${x}`));
@@ -950,21 +996,25 @@ async function handlePlan(ctx: Context, text: string): Promise<void> {
   const u = getUser(uid(ctx))!;
   const tg = u.tg_id;
   const arg = text.replace(/^\/plan(@\w+)?\s*/i, "").trim();
-  const plan = getPlan(tg);
+  let plan = getPlan(tg);
+  if (!plan) {
+    const profile = getProfile(u) ?? fallbackProfile(u.goal ?? "self", 1, "");
+    plan = fallbackPlan(u.goal ?? "self", new Set(completedMicros(tg)), profile);
+    setPlan(tg, plan);
+  }
   if (!arg) {
-    if (!plan) { await replyHtml(ctx, V(ctx, "plan_ask")); return; }
     await replyHtml(ctx, V(ctx, "plan_show", { topics: planSummaryText(plan), rationale: esc(plan.rationale) }));
     return;
   }
-  const profile = getProfile(u) ?? fallbackProfile(u.goal ?? "self", 1, arg);
-  const completed = new Set(completedMicros(tg));
-  const rebuilt = await buildPlan(tg, profile, completed, arg);
-  if (rebuilt.source === "ai" || !plan) {
-    setPlan(tg, rebuilt);
-    await replyHtml(ctx, V(ctx, "plan_rebuilt", { topics: planSummaryText(rebuilt), rationale: esc(rebuilt.rationale) }));
-  } else {
-    await replyHtml(ctx, V(ctx, "plan_keep"));
+  const req = parsePlanRequest(arg);
+  if (!req.changed.length) {
+    await replyHtml(ctx, V(ctx, "plan_ask"));
+    return;
   }
+  const next = applyPlanRequest(plan, req);
+  setPlan(tg, next);
+  logEvent(tg, `plan_changed:${req.changed.join("+").slice(0, 80)}`);
+  await replyHtml(ctx, V(ctx, "plan_rebuilt", { changed: esc(req.changed.join("; ")), topics: planSummaryText(next), rationale: esc(next.rationale) }));
 }
 
 async function handleReset(ctx: Context): Promise<void> {
@@ -1168,6 +1218,7 @@ async function handleCallback(ctx: Context, _u0: UserRow, data: string): Promise
     case "t": return onTone(ctx, rest[0] ?? "0");
     case "z": return onZeroCb(ctx, rest);
     case "n": { void u; return onNext(ctx); }
+    case "bp": return onBonusAdd(ctx, rest[0] ?? "self", parseInt(rest[1] ?? "0", 10), parseInt(rest[2] ?? "0", 10));
     case "e": return handleErrors(ctx);
     case "d": if (rest[0] === "today") return handleToday(ctx); return;
     case "reset": return rest[0] === "yes" ? doReset(ctx) : handleToday(ctx);
@@ -1217,9 +1268,19 @@ async function onAudioCb(ctx: Context, rest: string[]): Promise<void> {
   const kind = rest[0];
   if (kind === "dlg" && u.state === "TEXT") {
     const v = lessonV5(u.micro_id!);
-    const gc = v.goals[goalOf(u)];
+    const gc = v.text;
     const full = (u.step ?? "") === "s2" || (u.step ?? "") === "dq";
     return sendDlgAudio(ctx, u, v, gc, full);
+  }
+  if (kind === "bp") {
+    const goal = rest[1] ?? "self";
+    const parent = parseInt(rest[2] ?? "0", 10);
+    const i = parseInt(rest[3] ?? "0", 10);
+    const w = packFor(goal, parent)?.words[i];
+    if (!w) return;
+    const res = await sendAudio(ctx, w[0], { caption: `<b>${esc(w[0])}</b> <code>${esc(w[1])}</code> — ${esc(w[2])}`, fallbackText: `🔊 ${esc(w[0])} (${esc(w[1])}) — ${esc(w[2])}` });
+    await trackAudio(ctx, u.tg_id, stepKey(u), res);
+    return;
   }
   if (kind === "w" && u.state === "WORDS") {
     const v = lessonV5(u.micro_id!);
@@ -1289,6 +1350,7 @@ async function onQuizNext(ctx: Context, rest: string[]): Promise<void> {
   const arg = rest[1] ?? "0";
   const n = parseInt(arg, 10);
   const u = getUser(tg)!;
+  if (scope === "BP") return replyHtml(ctx, V(ctx, "menu"), menu);
   if (scope === "ZS") {
     if (u.state !== "ZERO_SOFT") return;
     const nu = transition(tg, { step: "q" });
@@ -1297,8 +1359,12 @@ async function onQuizNext(ctx: Context, rest: string[]): Promise<void> {
   if (scope === "WT" && u.state === "WARMUP") return goText(ctx, u);
   if (scope === "TXT") {
     if (u.state !== "TEXT") return;
-    if (arg === "listen") { const nu = transition(tg, { step: "gq" }); return renderTextStep(ctx, nu); }
-    if (arg === "esc") { const nu = transition(tg, { step: "s2" }); return renderTextStep(ctx, nu); }
+    if (arg === "listen") { const nu = transition(tg, { step: "s1q" }); return renderTextStep(ctx, nu); }
+    if (arg === "tg") { const nu = transition(tg, { step: "gq" }); return renderTextStep(ctx, nu); }
+    if (arg === "esc") {
+      if ((u.step ?? "") === "s1q") { const nu = transition(tg, { step: "gq" }); return renderTextStep(ctx, nu); }
+      const nu = transition(tg, { step: "s2" }); return renderTextStep(ctx, nu);
+    }
     if (arg === "detail") { const nu = transition(tg, { step: "dq" }); return renderTextStep(ctx, nu); }
     return;
   }
@@ -1393,10 +1459,22 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
     return onAdaptiveAnswer(ctx, opt);
   }
 
+  if (scope === "TC") {
+    if (u.state !== "TEXT" || (u.step ?? "") !== "s1q") return;
+    const v = lessonV5(u.micro_id!);
+    const s1 = v.text.stage1;
+    const ok = opt === s1.correct_index;
+    const c = s1.options[s1.correct_index];
+    logEvent(tg, `stage1_${ok ? "ok" : "wrong"}`);
+    const nu = transition(tg, { step: "gq" });
+    await editQ(ctx, V(ctx, ok ? "stage1_ok" : "stage1_wrong", { c }));
+    return renderTextStep(ctx, nu);
+  }
+
   if (scope === "TG") {
     if (u.state !== "TEXT" || (u.step ?? "") !== "gq") return;
     const v = lessonV5(u.micro_id!);
-    const g = v.goals[goalOf(u)].gist;
+    const g = v.text.gist;
     const ok = opt === g.correct_index;
     const answer = g.options_ru[g.correct_index];
     const fb = ok ? V(ctx, "comp_ok") : V(ctx, "comp_wrong", { answer: esc(answer) });
@@ -1408,7 +1486,7 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
   if (scope === "TD") {
     if (u.state !== "TEXT" || (u.step ?? "") !== "dq") return;
     const v = lessonV5(u.micro_id!);
-    const gc = v.goals[goalOf(u)];
+    const gc = v.text;
     const q = gc.comprehension[0];
     const ok = opt === q.correct_index;
     const answer = q.options_ru[q.correct_index];
@@ -1470,10 +1548,14 @@ async function onAnswer(ctx: Context, rest: string[]): Promise<void> {
     const kind = kindOf(ref);
     const srsIt = getItem(db, tg, kind, ref);
     const prod = (srsIt?.interval_days ?? 0) >= 4;
-    const o = kind === "word" ? (prod ? wordOptionsZh(ref.slice(1)) : wordOptions(ref)) : grammarOptions(ref);
+    const wIdx = WORD_INDEX[ref];
+    const o = kind === "word"
+      ? (wIdx ? (prod ? wordOptionsZh(ref.slice(1)) : wordOptions(ref)) : bonusWordOptions(ref))
+      : grammarOptions(ref);
+    if (!o) return advanceSrs(ctx, u, true);
     const ok = opt === o.correct;
     srsAnswer(db, tg, kind, ref, ok, "SF");
-    const full = kind === "word" ? wordFull(WORD_INDEX[ref]) : (o.opts[o.correct] ?? ref);
+    const full = kind === "word" ? (wIdx ? wordFull(wIdx) : o.opts[o.correct]) : o.opts[o.correct];
     let why = "повторение";
     if (kind === "grammar") { const micro = microOfRef(ref); const lv = micro && lessonV5(micro); if (lv) why = shortWhy(lv.grammar.explain); }
     await editQ(ctx, V(ctx, ok ? "praise" : "wrong", { full: esc(full), why: esc(why) }));

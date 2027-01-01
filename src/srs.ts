@@ -58,8 +58,18 @@ export function seedAssumed(db: DatabaseSync, tgId: number, microIds: string[]):
   }
 }
 
-/** Due-элементы (due_at<=now, без архива), по порядку созревания. limit=0 — все. */
-export function dueItems(db: DatabaseSync, tgId: number, limit = 3): SrsItem[] {
+/** Слово из бонус-пакета (goal_packs): srs_items source="bonus", due=+24ч. */
+export function addBonus(db: DatabaseSync, tgId: number, zh: string): void {
+  const ref = "w" + zh;
+  db.prepare(`
+    INSERT INTO srs_items (tg_id, kind, ref_id, due_at, interval_days, streak, last_result, created_at, source)
+    VALUES (?, 'word', ?, ?, 1, 0, 0, ?, 'bonus')
+    ON CONFLICT(tg_id, kind, ref_id) DO UPDATE SET
+      due_at = excluded.due_at, interval_days = 1, streak = 0, source = 'bonus'
+  `).run(tgId, ref, new Date(Date.now() + DAY_MS).toISOString(), nowIso());
+}
+
+/** Due-элементы (due_at<=now, без архива), по порядку созревания. limit=0 — все. */export function dueItems(db: DatabaseSync, tgId: number, limit = 3): SrsItem[] {
   const rows = db.prepare(`
     SELECT * FROM srs_items
     WHERE tg_id = ? AND due_at <= ?

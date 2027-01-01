@@ -1,6 +1,7 @@
 // src/options.ts — варианты ответов (4), дистракторы, форматы WORDS-интерактива.
 import { hash, rotate, pickN } from "./ui.js";
 import { MICRO, WORD_INDEX, ALL_WORDS, type W } from "./data/bot/curriculum.js";
+import { PACK_WORDS } from "./data/bot/goal_packs.js";
 import { GRAMMAR_EX, tokenizeZh } from "./content.js";
 import { basicSelfCheck } from "./selfcheck.js";
 
@@ -47,6 +48,20 @@ export function grammarOptions(refId: string): { opts: string[]; correct: number
   const ex = GRAMMAR_EX[refId];
   if (!ex) return { opts: ["—", "—", "—", "—"], correct: 0 };
   return shuffleOpts(ex.correct, ex.wrong.slice(0, N_OPTS - 1), refId);
+}
+
+/** Bonus-слово (source="bonus", вне curriculum): zh/py/ru из goal_packs. */
+export function bonusWord(refId: string): { zh: string; py: string; ru: string } | null {
+  const zh = refId.startsWith("w") ? refId.slice(1) : refId;
+  return PACK_WORDS.find((x) => x.zh === zh) ?? null;
+}
+
+/** MCQ для bonus-слова: ru-значение + 3 дистрактора из всех пакетов. */
+export function bonusWordOptions(refId: string): { opts: string[]; correct: number } | null {
+  const b = bonusWord(refId);
+  if (!b) return null;
+  const pool = PACK_WORDS.filter((x) => x.zh !== b.zh && x.ru.toLowerCase() !== b.ru.toLowerCase()).map((x) => x.ru);
+  return shuffleOpts(b.ru, pickN(pool, N_OPTS - 1, refId + "b"), refId + "b");
 }
 
 export function selfAccepts(aZh: string, allowedZh: string[], input: string): boolean {

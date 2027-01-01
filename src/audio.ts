@@ -16,7 +16,7 @@ const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
 // Ключ = sha1(voice + "\0" + text): голоса A и B всегда имеют разные файлы.
 export const keyOfVoice = (text: string, voice: Voice): string => sha1(voice + "\u0000" + text);
 export const keyOf = (text: string): string => keyOfVoice(text, "A");
-export const keyOfDialogue = (microId: string, goal: string): string => sha1(`DLG\u0000${microId}\u0000${goal}`);
+export const keyOfDialogue = (microId: string): string => sha1(`DLG\u0000${microId}`);
 const pathForKey = (key: string): string => join(AUDIO_DIR, key + ".mp3");
 export const audioPath = (text: string): string => pathForKey(keyOf(text));
 

@@ -1,4 +1,114 @@
-# PROGRESS — flow v5+v6 (AI onboarding + dialogue-first + SI + roleplay + interleaving + staged listening)
+# PROGRESS — flow v7 (canonical route + substantial dialogues + coherence pass)
+
+Обновлено: 2027-01-01. Режим: полная автономия (пользователь спит). Коммит после
+каждого блока; в конце финальный коммит + push. VPS и .env не трогаем.
+
+## Инварианты (не нарушать)
+
+- node:sqlite DatabaseSync (НЕ better-sqlite3); grammY; per-user очередь + state_version.
+- SRS-математика: ошибка → due+24ч/interval=1/streak=0; верно → ×2 до 16; архив
+  interval≥16 && streak≥4; answers_log.
+- Два различимых голоса (edge XiaoxiaoNeural A / YunxiNeural B); темп-по-кнопке
+  (никаких автопереходов после аудио); секреты не в git; все числа уроков/слов в
+  коде и доках выводятся из данных; completed-прогресс существующих пользователей
+  сохранить.
+
+## Чек-лист блоков v7
+
+- [x] Блок 1. Единый маршрут и цель: убрать GOAL_ORDER + AI-reordering тем;
+      канонический порядок = порядок MICRO (база 1–4 первая); plan_json v7
+      {version:7, order, skips, pacing{lessons_per_day, review_density},
+      goal_pack, rationale, source:"canonical"}; /plan — маршрут; /plan <текст> —
+      только pacing/skips/bonus-pack (детерминированно, без AI-reordering);
+      миграция БД v5→v6 (plan_json → v7, completed не трогаем); ОДИН
+      канонический диалог на урок (схема {situation, dialogue, gist, stage1, si,
+      notice}) — убрать 4 варианта целей из CONTENT/build/content.ts/bot.ts/
+      validate/tts; keyOfDialogue без goal (48 трек, старые 192 — сироты,
+      tts-очистка); цель = flavor (роль партнёра в SELF + строка-фрейм в
+      WARMUP/SELF); data/bot/goal_packs.ts (цель × тема 5–15, 3–5 слов, дизъюнкт
+      с curriculum); карточка «🎁 Бонус под твою цель» после SUMMARY (🔊 +
+      «➕ В мои слова» → srs_items source="bonus"); i+1 = канонический префикс +
+      слова урока.
+- [ ] Блок 2. Переписать ВСЕ 48 диалогов (substantial): арк opening →
+      information-gap → реакция → micro-исход; длина по третям (5–7 / 7–9 /
+      9–12); ≥1 уточняющий вопрос + ответ следующей репликой; ≥1 живая реакция;
+      ответ с новым контентным словом; финал = исход; без echo-pairs /
+      вопросов-без-ответа / противоречий / параллелизма; ситуация = цели обеих
+      сторон (1–2 строки); все слова урока в диалоге, якоря пересчитаны, ≥1
+      рециклинг; comprehension/SI/builder/drill от нового диалога; TTS (оба
+      голоса, duration, целый диалог).
+- [ ] Блок 3. Coherence: 3.1 stage 1 = аудио-задача «Сколько раз прозвучит X?»
+      (3 числовых опции, детерминированно, верное не выводится из situation) +
+      stage 2 как сейчас с escape; 3.2 DRILL: prompt_ru = русская цель шага
+      (уникальна, ≠ builder), фидбек = вердикт + фраза + RU перевод, без
+      метаязыка, ошибка → минимальный контраст; 3.3 SELF: ход 2 = вопрос бота,
+      где естественно отрицание (polarity рус. задачи = скелет), согласованные
+      реакции (без 谢谢 на утверждение; 很好!/哦!/真巧!), recast «Почти!
+      Правильно: … — перевод. причина» + recast естественно в следующей реплике;
+      3.4 SI-фидбек объясняет target_form; 3.5 WORDS: ≥1 закрытая аудио-задача,
+      open-book ≤1, фидбек «✅ Верно: 家 (jiā) — семья. В диалоге: …» без
+      «слово урока»; 3.6 copy.ts: убрать «Собери: Собери:», WARMUP «сможешь
+      сказать: «…»», SUMMARY «🔥 N дн. подряд», noticing без вложенных кавычек,
+      любой фидбек с ZH содержит RU перевод, формулы-метаязык вне вопросов;
+      3.7 WARMUP P1 due SRS (любой урок) / P2 предыдущий урок (канонический
+      порядок) / P3 мягкий preview без провала; assumed со 2-го урока,
+      uncomplete assumed только после ≥1 нового completed.
+- [ ] Блок 4. Валидатор (scripts/validate.ts): 4.1 i+1 канонический префикс;
+      4.2 substantiality (длины по третям, уточняющий Q+ответ рядом, живая
+      реакция, ответ с новым словом, исход); 4.3 запреты 2.4 как проверки;
+      4.4 stage 1 (верное не из situation + аудио есть); 4.5 drill prompt_ru,
+      ролевая polarity/reactions blacklist, SI target_form, words аудио-задача,
+      фидбек ZH→RU, copyright-blacklists; 4.6 packs (∩curriculum=∅, аудио в
+      манифесте); 4.7 адаптация старых проверок под ОДИН диалог. Итог: 0 ошибок,
+      сводка здесь.
+- [ ] Блок 5. Аудит всех уроков (батчи 5–10): рубрика (substantiality,
+      naturalness, coherence, situation-acts, task variety, roleplay
+      personalization, distractors, idiomatic translations, budget) →
+      docs/AUDIT.md (урок|severity|проблема|фикс); blocker/major чиним сразу,
+      validate 0, TTS по хэшу, коммит.
+- [ ] Блок 6. Доки: METHODOLOGY (canonical route, substantial-dialogue spec,
+      goal=flavor+packs+pacing), USER_FLOW, PILOT (FULL рендеры 2 уроков: 7
+      шагов + bonus-pack + ролевая оба хода), README (/plan /tones /help /reset
+      /notifications, packs, canonical route), PROGRESS; docs/FINAL_REPORT.md
+      (результаты по блокам, найдено/исправлено, minor/отложено + 8 live-test
+      пунктов). Финальный коммит + push origin main.
+
+## Журнал решений v7
+
+- **Контент-схема v7** (src/data/bot/goals/*.json → lessons_content.ts):
+  `{"L01a": {situation, dialogue:[{s,zh,ru}], gist:{q_ru,options_ru[3],
+  correct_index}, stage1:{word, q_ru, options[3] цифрами, correct_index},
+  si:{stimulus_zh,options_ru[3],correct_index,target_form,why_ru},
+  notice:[3]}}` — без обёртки `goals`. gist = вопрос стадии 2 (после ответа на
+  stage1); stage1 = задача-подсчёт «Сколько раз прозвучит «X»?» (X — слово урока
+  с ≥1 вхождением; опции {c-1, c, c+1}, порядок — по хэшу).
+- **plan_json v7**: `{version:7, order:[48 id канонически], skips:[],
+  pacing:{lessons_per_day:1|2, review_density:"normal"|"high"}, goal_pack:null|
+  number(parent), packs_shown:number[], rationale, source:"canonical"}`.
+  Следующий урок = канонический order за вычетом completed и skips (на лету).
+  Миграция v5→v6 переписывает plan_json всех пользователей (progress не трогаем).
+- **/plan <текст>** — детерминированный парсер: «двое/быстрее/2 урока» →
+  lessons_per_day=2; «медленнее» → 1; «больше повторений» → review_density=high;
+  «пропусти <тема>/N» → skips (уроки темы); «бонус <тема>/N» → goal_pack=parent.
+  Грамматический порядок НЕ меняется. Ничего не распознано → план не меняется.
+- **Цель = flavor**: `GOAL_ROLE` (content.ts) — роль партнёра в SELF
+  (work→коллега, travel→портье, study→однокурсник, self→друг) + `GOAL_FRAME` —
+  одна строка-фрейм в WARMUP/SELF. Всё остальное (диалоги, задания) идентично.
+- **Bonus packs**: src/data/bot/goal_packs.ts — 4 цели × 11 тем (5–15), 3–5 слов
+  [zh,py,ru] вне curriculum; карточка после SUMMARY урока темы N: список слов с
+  🔊 и «➕ В мои слова» (srs_items source="bonus", due+24ч); packs_shown в
+  plan_json v7; не входят в i+1, не обязательны; «➕» опционально попадает в
+  /errors (due). Аудио — tts.ts (kind "pack"), манифест пополняется.
+- **i+1 v7**: `canonicalAllowed(id)` = слова MICRO до id (канонический
+  префикс); allowed = префикс + слова урока. Заменяет commonAllowed
+  (пересечение по 4 целям). orderParentsFeasible/planRespectsHorizon —
+  goal-независимые (один диалог).
+- **TEXT flow v7**: s1 = situation + аудио + stage1-подсчёт (a:TC:<opt>, 🔁,
+  🙈 escape→s2) → s2: gist (a:TG) → текст+RU → detail (dq) без перевода, msg с
+  переводом удаляется. Кнопки/коллекшены сохранены (state_version).
+
+---
+# PROGRESS — flow v5+v6 (история, завершён)
 
 Обновлено: 2027-01-01. Режим: полная автономия.
 

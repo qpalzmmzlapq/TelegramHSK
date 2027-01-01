@@ -1,7 +1,7 @@
 // src/fsm.ts — состояния, пользователи, прогресс, streak, план дня
 import { db, nowIso, todayIso } from "./db.js";
 import { MICRO, WORD_INDEX, GRAMMAR_INDEX, allowedUpTo } from "./data/bot/curriculum.js";
-import { lessonOrder, GOAL_ORDER, GOAL_LABEL } from "./order.js";
+import { lessonOrder, GOAL_LABEL } from "./order.js";
 
 export type State =
   | "ONBOARD_FREE" | "ONBOARD_LEVEL" | "ONBOARD_GOAL" | "PLACEMENT" | "ZERO_MODULE" | "ZERO_SOFT"
@@ -40,7 +40,7 @@ export interface UserRow {
   assumed_ready: number;
 }
 
-export { lessonOrder, GOAL_ORDER, GOAL_LABEL };
+export { lessonOrder, GOAL_LABEL };
 
 export function ensureUser(tgId: number): UserRow {
   const ex = getUser(tgId);
@@ -101,7 +101,7 @@ export function firstIncomplete(tgId: number, goal: string): string | undefined 
       if (next) return next;
     }
   } catch { /* fallback */ }
-  return lessonOrder(goal).find((id) => !isCompleted(tgId, id));
+  return lessonOrder().find((id) => !isCompleted(tgId, id));
 }
 
 export function startLesson(tgId: number, microId: string): void {

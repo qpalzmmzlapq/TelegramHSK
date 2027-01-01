@@ -1,8 +1,9 @@
-// scripts/tts.ts — предзапись аудио v5 (npm run tts) → assets/audio/<key>.mp3 + manifest.json.
+// scripts/tts.ts — предзапись аудио v7 (npm run tts) → assets/audio/<key>.mp3 + manifest.json.
 // Основной движок: edge-tts (Microsoft neural, бесплатно, без ключа):
 //   A = zh-CN-XiaoxiaoNeural (женский), Б = zh-CN-YunxiNeural (мужской), rate -10% (~0.9×).
 // Fallback: youdao → google → baidu; если голос Б ушёл в тот же движок, что и А —
 // принудительный pitch-shift через ffmpeg (+6%), чтобы голоса были РАЗЛИЧИМЫ всегда.
+// v7: ОДИН канонический диалог на урок (48, без goal) + слова бонус-пакетов (kind "pack").
 // Паузы 200 мс по краям клипа; целый диалог — склейка реплик (пауза 400 мс = 200+200).
 import { createHash } from "node:crypto";
 import { execFileSync, execFile } from "node:child_process";
@@ -12,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pinyin } from "pinyin-pro";
 import { MICRO } from "../src/data/bot/curriculum.js";
-import { GOALS } from "../src/data/bot/lessons_content.js";
+import { PACK_WORDS } from "../src/data/bot/goal_packs.js";
 import { lessonV5 } from "../src/content.js";
 import { AUDIO_DIR, keyOf, keyOfVoice, keyOfDialogue, type Voice } from "../src/audio.js";
 
@@ -105,7 +106,7 @@ async function concatClips(paths: string[], outPath: string): Promise<void> {
 
 interface ManifestEntry {
   key: string; sha1: string; text: string; voice: Voice | "mix"; engine: string; duration_ms: number;
-  kind: "title" | "word" | "line" | "dialogue" | "tone" | "si";
+  kind: "title" | "word" | "line" | "dialogue" | "tone" | "si" | "pack";
   lesson?: string; goal?: string;
 }
 interface Job {
@@ -123,13 +124,12 @@ function expectedJobs(): Job[] {
     for (const [zh] of m.words) push({ key: keyOf(zh), text: zh, voice: "A", kind: "word", lesson: m.id });
     const v = lessonV5(m.id);
     push({ key: v.si.audio_ref, text: v.si.stimulus_zh, voice: "A", kind: "si", lesson: m.id });
-    for (const goal of GOALS) {
-      const gc = v.goals[goal];
-      const lines = gc.dialogue.map((l) => ({ text: l.zh, voice: (l.speaker === "Б" ? "B" : "A") as Voice }));
-      for (const l of lines) push({ key: keyOfVoice(l.text, l.voice), text: l.text, voice: l.voice, kind: "line", lesson: m.id, goal });
-      push({ key: keyOfDialogue(m.id, goal), text: lines.map((l) => l.text).join(" / "), voice: "A", kind: "dialogue", lesson: m.id, goal, lines });
-    }
+    const lines = v.text.dialogue.map((l) => ({ text: l.zh, voice: (l.speaker === "Б" ? "B" : "A") as Voice }));
+    for (const l of lines) push({ key: keyOfVoice(l.text, l.voice), text: l.text, voice: l.voice, kind: "line", lesson: m.id });
+    push({ key: keyOfDialogue(m.id), text: lines.map((l) => l.text).join(" / "), voice: "A", kind: "dialogue", lesson: m.id, lines });
   }
+  // Бонус-пакеты (цель × тема): слова по одному голосом А.
+  for (const w of PACK_WORDS) push({ key: keyOf(w.zh), text: w.zh, voice: "A", kind: "pack", lesson: `pack-${w.goal}-${w.parent}` });
   return jobs;
 }
 

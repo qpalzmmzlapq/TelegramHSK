@@ -1,9 +1,10 @@
-// src/db.ts — встроенный node:sqlite (DatabaseSync), data/bot.db, схема v4 + миграция.
+// src/db.ts — встроенный node:sqlite (DatabaseSync), data/bot.db, схема v4 + миграции.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OLD_TO_NEW, V4_TO_V5, V5_RULE_REMAP } from "./migrate.js";
+import { MICRO } from "./data/bot/curriculum.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATA_DIR || join(here, "..", "data");
@@ -148,6 +149,35 @@ if (version2 < 5) {
   }
   void V4_TO_V5;
   db.exec("PRAGMA user_version = 5");
+}
+
+const version3 = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+if (version3 < 6) {
+  // v5→v6: plan_json → v7 канонический (единый маршрут, порядок MICRO; progress не трогаем).
+  const rows = db.prepare("SELECT tg_id, plan_json FROM users WHERE plan_json IS NOT NULL").all() as
+    { tg_id: number; plan_json: string }[];
+  for (const r of rows) {
+    try {
+      const p = JSON.parse(r.plan_json) as Record<string, unknown>;
+      if (p.version === 7) continue;
+      const pac = (p.pacing && typeof p.pacing === "object" ? p.pacing : {}) as Record<string, unknown>;
+      const next = {
+        version: 7,
+        order: MICRO.map((m) => m.id),
+        skips: Array.isArray(p.skips) ? (p.skips as string[]).filter((x) => typeof x === "string") : [],
+        pacing: {
+          lessons_per_day: pac.lessons_per_day === 2 ? 2 : 1,
+          review_density: pac.review_density === "high" ? "high" : "normal",
+        },
+        goal_pack: typeof p.goal_pack === "number" ? p.goal_pack : null,
+        packs_shown: Array.isArray(p.packs_shown) ? (p.packs_shown as number[]).filter((x) => typeof x === "number") : [],
+        rationale: typeof p.rationale === "string" ? p.rationale : "",
+        source: "canonical",
+      };
+      db.prepare("UPDATE users SET plan_json = ? WHERE tg_id = ?").run(JSON.stringify(next), r.tg_id);
+    } catch { /* битый план пересоберётся на лету (getPlan → null → канонический) */ }
+  }
+  db.exec("PRAGMA user_version = 6");
 }
 
 export const nowIso = () => new Date().toISOString();

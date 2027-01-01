@@ -19,7 +19,7 @@ const dbPath = join(dir, "bot.db");
     CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER, name TEXT, ts TEXT);
     PRAGMA user_version = 4;
   `);
-  old.prepare("INSERT INTO users (tg_id, level_start, goal, state, micro_id, step, created_at) VALUES (1,'zero','self','HOOK','L15b','h','2026-12-01')").run();
+  old.prepare("INSERT INTO users (tg_id, level_start, goal, state, micro_id, step, created_at, plan_json) VALUES (1,'zero','self','HOOK','L15b','h','2026-12-01','{\"version\":6,\"order\":[\"L01a\",\"L01b\"],\"rationale\":\"old plan\"}')").run();
   old.prepare("INSERT INTO progress (tg_id, micro_id, completed_at) VALUES (1,'L15b','2026-12-01')").run();
   old.prepare("INSERT INTO srs_items (tg_id, kind, ref_id, due_at, interval_days, streak, last_result, created_at, source) VALUES (1,'grammar','g15a1','2026-12-01T00:00:00Z',1,0,0,'2026-12-01','lesson')").run();
   old.close();
@@ -46,10 +46,10 @@ const { PLACEMENT_BANK } = await import("../src/data/bot/placement_bank.js");
 const { POOLS } = await import("../src/data/bot/copy.js");
 const { hasComponents } = await import("../src/data/bot/components.js");
 
-// 1. миграция v4→v5
+// 1. миграция v4→v5→v6
 {
   const ver = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
-  ok("migration v5: user_version=5", ver === 5);
+  ok("migration: user_version=6", ver === 6);
   ok("migration v5: L15b→L15a progress", fsm.isCompleted(1, "L15a") && !fsm.isCompleted(1, "L15b"));
   ok("migration v5: user micro L15b→L15a", fsm.getUser(1)!.micro_id === "L15a");
   const g = srs.getItem(db, 1, "grammar", "g15b1");
@@ -58,6 +58,10 @@ const { hasComponents } = await import("../src/data/bot/components.js");
   ok("migration v5: plan_json/profile_json/placement_json/assumed_ready", ["plan_json", "profile_json", "placement_json", "assumed_ready"].every((c) => cols.has(c)));
   const tables = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((r) => r.name));
   ok("migration v5: ai_cache + remedial_log", tables.has("ai_cache") && tables.has("remedial_log"));
+  const pj = JSON.parse(fsm.getUser(1)!.plan_json!) as Record<string, unknown>;
+  const ord = pj.order as string[];
+  ok("migration v6: plan_json → v7 канонический", pj.version === 7 && pj.source === "canonical" && ord.length === MICRO.length && ord[0] === "L01a" && ord.every((id) => MICRO.some((m) => m.id === id)), JSON.stringify(pj).slice(0, 120));
+  ok("migration v6: rationale сохранён", pj.rationale === "old plan");
 }
 
 // 2. AI-клиент + профиль (mock fetch) + кэш + fallback
@@ -119,22 +123,32 @@ const { hasComponents } = await import("../src/data/bot/components.js");
   ok("adaptive test: неверно → уровень−1", st.level === 2);
   ok("adaptive test: provenMicros по верным", onb.provenMicros(st).includes(it1.micro));
   const plan = onb.fallbackPlan("work", new Set(), prof);
-  ok("plan: 48 уроков, база первой", plan.order.length === MICRO.length && plan.order[0] === "L01a" && plan.order.slice(0, 14).every((id) => MICRO.find((m) => m.id === id)!.parent <= 4));
-  ok("plan: fallback-порядок соблюдает горизонт", onb.planRespectsHorizon(plan.order, "work"));
-  ok("plan: validatePlanShape отбрасывает неполный", onb.validatePlanShape({ plan: ["L01a"] }, new Set(MICRO.map((m) => m.id))) === null);
-  ok("plan: buildPlan без AI → fallback", (await onb.buildPlan(3, prof, new Set(), "", (async () => { throw new Error("net"); }) as unknown as typeof fetch)).source === "fallback");
+  ok("plan v7: 48 уроков, база первой", plan.order.length === MICRO.length && plan.order[0] === "L01a" && plan.order.slice(0, 14).every((id) => MICRO.find((m) => m.id === id)!.parent <= 4));
+  ok("plan v7: источник canonical", plan.source === "canonical" && plan.version === 7);
+  ok("plan v7: порядок соблюдает i+1 горизонт", onb.planRespectsHorizon(plan.order));
+  const req1 = onb.parsePlanRequest("хочу 2 урока в день и пропустить тему 10");
+  ok("parsePlanRequest: темп+пропуск", req1.lpd === 2 && req1.skipParents.includes(10), JSON.stringify(req1));
+  const applied1 = onb.applyPlanRequest(plan, req1);
+  const m10 = MICRO.filter((m) => m.parent === 10).map((m) => m.id);
+  ok("applyPlanRequest: skips=уроки темы 10", applied1.pacing.lessons_per_day === 2 && m10.every((id) => applied1.skips.includes(id)));
+  const req2 = onb.parsePlanRequest("бонус: 12, больше повторений");
+  ok("parsePlanRequest: бонус по номеру + density", req2.packParent === 12 && req2.density === "high", JSON.stringify(req2));
+  const req3 = onb.parsePlanRequest("пересобери план по душе");
+  ok("parsePlanRequest: нераспознано → пусто", req3.changed.length === 0, JSON.stringify(req3));
+  ok("plan v7: buildPlan синхронный canonical", (await onb.buildPlan(3, prof, new Set())).source === "canonical");
 }
 
-// 4. контент v5
+// 4. контент v7
 {
   const v = lessonV5("L04e");
-  ok("content v5: gist/detail/si/noticing/2 turns", !!v.goals.travel.gist && v.goals.travel.comprehension.length >= 1 && !!v.si.stimulus_zh && v.noticing.options_ru.length === 3 && v.self.turns.travel.length === 2);
-  ok("content v5: SELF скелет без канонического ответа", v.self.turns.self[0].skeleton.includes("___") && !v.self.turns.self[0].skeleton.includes(v.self.a_zh) && !v.self.turns.self[0].prompt_ru.includes(v.self.a_zh));
-  ok("content v5: drill final != builder и трансформация", v.drill.length >= 2 && v.drill[v.drill.length - 1].answer.join("") !== v.builder.answer.join("") && v.drill[v.drill.length - 1].kind === "transform");
-  ok("content v5: si audio_ref = keyOf(stimulus)", v.si.audio_ref === keyOf(v.si.stimulus_zh));
-  ok("content v5: рекаст содержит верную форму", v.self.turns.work[0].recast_zh.includes(v.self.turns.work[0].a_zh));
-  ok("content v5: компоненты (妈=女+马)", hasComponents("妈") && lessonV5("L04e").words.length > 0);
-  ok("content v5: 4 варианта целей не клоны", new Set(["travel", "work", "study", "self"].map((g) => v.goals[g as "travel"].dialogue.map((l) => l.zh).join("|"))).size === 4);
+  ok("content v7: text/stage1/gist/detail/si/noticing/2 turns", !!v.text.gist && v.text.stage1.options.length === 3 && v.text.comprehension.length >= 1 && !!v.si.stimulus_zh && v.noticing.options_ru.length === 3 && v.self.turns.length === 2);
+  ok("content v7: stage1 — слово урока в диалоге", v.text.dialogue.map((l) => l.zh).join("").includes(v.text.stage1.word));
+  ok("content v7: SELF скелет без канонического ответа", v.self.turns[0].skeleton.includes("___") && !v.self.turns[0].skeleton.includes(v.self.a_zh) && !v.self.turns[0].prompt_ru.includes(v.self.a_zh));
+  ok("content v7: drill final != builder и трансформация", v.drill.length >= 2 && v.drill[v.drill.length - 1].answer.join("") !== v.builder.answer.join("") && v.drill[v.drill.length - 1].kind === "transform");
+  ok("content v7: si audio_ref = keyOf(stimulus)", v.si.audio_ref === keyOf(v.si.stimulus_zh));
+  ok("content v7: рекаст содержит верную форму", v.self.turns[0].recast_zh.includes(v.self.turns[0].a_zh));
+  ok("content v7: компоненты (妈=女+马)", hasComponents("妈") && lessonV5("L04e").words.length > 0);
+  ok("content v7: один диалог, 4–12 реплик, А и Б", v.text.dialogue.length >= 4 && v.text.dialogue.length <= 12 && v.text.dialogue.some((l) => l.speaker === "А") && v.text.dialogue.some((l) => l.speaker === "Б"));
 }
 
 // 5. SELF-лестница
@@ -224,11 +238,27 @@ const { hasComponents } = await import("../src/data/bot/components.js");
   const man = JSON.parse(readFileSync("assets/audio/manifest.json", "utf8")) as { version: number; files: Record<string, { engine?: string; duration_ms: number }> };
   ok("audio manifest v3 + engine", man.version >= 3 && Object.values(man.files).every((f) => !!f.engine));
   const v = lessonV5("L01a");
-  const gc = v.goals.travel;
-  const dlgKey = keyOfDialogue("L01a", "travel");
+  const gc = v.text;
+  const dlgKey = keyOfDialogue("L01a");
   ok("audio: файл диалога есть", existsSync(join("assets/audio", dlgKey + ".mp3")) && statSync(join("assets/audio", dlgKey + ".mp3")).size > 1024);
   const engines = new Set(gc.dialogue.map((l) => man.files[keyOfVoice(l.zh, l.speaker === "Б" ? "B" : "A")]?.engine));
   ok("audio: голоса А/Б различимы", engines.size >= 2, [...engines].join(","));
+}
+
+// 10. bonus packs
+{
+  const { PACK_WORDS, GOAL_PACKS, packFor } = await import("../src/data/bot/goal_packs.js");
+  const curWords = new Set(MICRO.flatMap((m) => m.words.map((w) => w[0])));
+  ok("packs: 4 цели × 11 тем (5–15)", GOAL_PACKS.length === 44 && GOAL_PACKS.every((p) => p.parent >= 5 && p.parent <= 15));
+  ok("packs: 3–5 слов, дизъюнктны с curriculum", GOAL_PACKS.every((p) => p.words.length >= 3 && p.words.length <= 5) && !PACK_WORDS.some((w) => curWords.has(w.zh)));
+  ok("packs: packFor находит", !!packFor("travel", 5) && packFor("travel", 1) === undefined);
+  const { addBonus } = srs;
+  const tg9 = 9;
+  fsm.ensureUser(tg9);
+  const w0 = GOAL_PACKS[0].words[0];
+  addBonus(db, tg9, w0[0]);
+  const bi = srs.getItem(db, tg9, "word", "w" + w0[0]);
+  ok("packs: addBonus → srs source=bonus due≈+24ч", !!bi && bi.source === "bonus" && (Date.parse(bi.due_at) - Date.now()) / 3_600_000 > 23);
 }
 
 try { db.close(); } catch { /* ignore */ }
