@@ -22,6 +22,7 @@ export interface Line { s: "А" | "Б"; zh: string; ru: string; }
 export interface GistData { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
 export interface Stage1Data { word: string; q_ru: string; options: [string, string, string]; correct_index: number; }
 export interface SiData { stimulus_zh: string; options_ru: [string, string, string]; correct_index: number; target_form: string; why_ru: string; }
+export interface EventData { setup: string; twist: string; resolution: string; }
 export interface LessonData {
   situation: string;
   dialogue: Line[];
@@ -29,6 +30,18 @@ export interface LessonData {
   stage1: Stage1Data;
   si: SiData;
   notice: [string, string, string];
+  // --- flow v8 (Блок 2): каст-событийные диалоги (опциональны на время миграции) ---
+  /** Каст-персонажи для А и Б (ключи cast.ts). Без поля — generic-диалог. */
+  cast?: [string, string];
+  /** SELF-партнёр = каст-персонаж (ключ cast.ts). Пусто — generic «партнёр». */
+  partner?: string;
+  /** Событийная дуга диалога (RU): завязка → твист/информационный разрыв → развязка. */
+  event?: EventData;
+  /** «💡 Совет Вики» — прагматико-культурная заметка после текста (text-only). */
+  tip_ru?: string;
+  /** Блок 4: промпты drill (2–3), объяснение ≤3 предложений, SI-аудио. */
+  drill_prompts?: string[];
+  ex_ru?: string;
 }
 
 export const CONTENT: Record<string, LessonData> = `;

@@ -63,6 +63,21 @@ L10f 但, L13c 面条儿→米饭) + explain L08b/L13c + stage1 L08b (счёт �
 [4.2] длины (L05c=8, L10b=12, …), [7.15] компоненты 68.6% (<80%, Блок 4/6).
 hsk30_l1 506/506, POS_MAP 374/374, packs 60/180 дизъюнктны, bank 48 валиден.
 
+**Блок 2 — СТАРТ (инфра + batch1/5).** (1) `src/data/bot/cast.ts` — 5
+неизменяемых карточек (陈天中/白嘉悦/安娜/王芳/李明): ключ, имя hanzi+пиньинь+
+ru, пол, национальность, возраст, занятие, связи, 2–3 факта; `CAST_BY_KEY`,
+`CAST_NAMES`, `COURSE_ARC` (дуга 白嘉悦 + интрига 李明/安娜 с L01b). (2) Схема
+контента v8 (build_content.ts + content.ts): в LessonData/GolContent добавлены
+опциональные `cast:[keyA,keyB]`, `partner`, `event:{setup,twist,resolution}`,
+`tip_ru` (+ drill_prompts/ex_ru — Блок 4); SELF-партнёр = каст-персонаж (role
+= имя каста, bot_zh «你好！» без имени — имена идут SELF-L4). (3) Валидатор
+4.1: в i+1-горизонт ДИАЛОГА добавлен PROPER (имена каста с урока 1 — решение
+v8). (4) batch1 (L01a–L04a) переписан как каст-событийные диалоги: все слова
+урока в диалоге, title, реактив, Q→A следующей репликой, new-word answer,
+длина по трети 5–7, event+tip+partner+cast. Приёмка batch1: tsc 0, validate —
+0 ошибок по L01a–L04a (кроме [7.17] TTS — Блок 6). Осталось: batch2 (L04b–L06c),
+batch3 (L07a–L09c), batch4 (L10a–L12c), batch5 (L13a–L15a) + TTS по хэшу (Блок 6).
+
 ## Чек-лист блоков v8
 
 - [x] Блок 1. Полный силлабус HSK1: curriculum.ts — 15 тем / 51 микро /

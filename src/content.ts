@@ -9,6 +9,7 @@ import { pinyin } from "pinyin-pro";
 import { MICRO, WORD_INDEX, PROPER, microById, allowedUpTo, type W, type G } from "./data/bot/curriculum.js";
 import { CONTENT, type Line, type SiData, type Stage1Data } from "./data/bot/lessons_content.js";
 import { charHint, hasComponents } from "./data/bot/components.js";
+import { CAST_BY_KEY, type CastCard } from "./data/bot/cast.js";
 import { hash, rotate, pickN, esc } from "./ui.js";
 
 export type Goal = "travel" | "work" | "study" | "self";
@@ -25,6 +26,10 @@ export interface GoalContent {
   stage1: Stage1Q;
   comprehension: ComprehensionQ[];
   anchors: { rule: string; words: Record<string, string> };
+  /** flow v8 (Блок 2): «💡 Совет Вики» после текста; событийная дуга; каст-роли. */
+  tip_ru: string;
+  event: { setup: string; twist: string; resolution: string };
+  cast?: [string, string];
 }
 export interface WordV5 { zh: string; py: string; ru: string; anchor: string; components: { ch: string; hint: string; real: boolean }[]; }
 export interface NoticingQ { q_ru: string; options_ru: [string, string, string]; correct_index: number; }
@@ -442,7 +447,13 @@ const SELF_OVERRIDES: Record<string, SelfOverride> = {
 
 };
 
-function buildSelfV5(m: { id: string; title_zh: string; title_ru: string; words: W[] }, common: Set<string>): SelfV5 {
+function buildSelfV5(m: { id: string; title_zh: string; title_ru: string; words: W[] }, common: Set<string>, partnerKey?: string): SelfV5 {
+  const partner: CastCard | undefined = partnerKey ? CAST_BY_KEY[partnerKey] : undefined;
+  const roleLabel = partner ? partner.ru : "партнёр";
+  // bot_zh без имени: имена каста (PROPER) проходят SELF-L4, а 我/是 могут быть вне
+  // горизонта ранних уроков. Имя партнёра несёт role + bot_ru.
+  const openZh = "你好！";
+  const openRu = partner ? `Привет! Я ${partner.ru}.` : "Здравствуйте!";
   const allowed = new Set(common);
   for (const w of m.words) allowed.add(w[0]);
   const ov = SELF_OVERRIDES[m.id];
@@ -469,13 +480,13 @@ function buildSelfV5(m: { id: string; title_zh: string; title_ru: string; words:
   const q1 = /[?？吗呢吧]/.test(a_zh);
   const turns: [RoleTurn, RoleTurn] = [
     {
-      role: "партнёр", bot_zh: "你好！", bot_ru: "Здравствуйте!",
+      role: roleLabel, bot_zh: openZh, bot_ru: openRu,
       prompt_ru: `Скажи: «${a_ru}».`, skeleton, a_zh, a_ru, accepts,
       recast_zh: `${a_zh}！`, recast_ru: `А, ${a_ru}!`,
       react_zh: q1 ? "好！谢谢！" : "很好！", react_ru: q1 ? "Хорошо! Спасибо!" : "Отлично!",
     },
     {
-      role: "партнёр", bot_zh: "好。", bot_ru: "Хорошо.",
+      role: roleLabel, bot_zh: "好。", bot_ru: "Хорошо.",
       prompt_ru: `${why2}: «${a2_ru}».`, skeleton: skeleton2, a_zh: a2, a_ru: a2_ru, accepts: accepts2,
       recast_zh: `${a2}！`, recast_ru: `А, ${a2_ru}!`,
       react_zh: "很好！谢谢！", react_ru: "Отлично! Спасибо!",
@@ -556,7 +567,7 @@ export function lessonV5(microId: string): LessonV5 {
   const titleTokens = tokenizeZh(m.title_zh) ?? [m.title_zh];
   const builder = { prompt_ru: `«${m.title_ru}»`, tokens: titleTokens, answer: titleTokens, g: rule.id };
   const drill = buildDrillV5(m, titleTokens, common, rule);
-  const self = buildSelfV5(m, common);
+  const self = buildSelfV5(m, common, data.partner);
 
   const noticeOrder = hash(microId + "notice") % 3;
   const noticeRot = rotate([...data.notice], noticeOrder);
@@ -605,6 +616,9 @@ export function lessonV5(microId: string): LessonV5 {
       stage1: { ...data.stage1, options: [...data.stage1.options] as [string, string, string] },
       comprehension: makeDetailComprehension(lines, microId),
       anchors: { rule: ruleLine, words: anchorsWords },
+      tip_ru: data.tip_ru ?? "",
+      event: data.event ?? { setup: "", twist: "", resolution: "" },
+      cast: data.cast,
     },
     noticing, builder, si, drill, self, grammarEx,
     summary: m.title_ru,

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pinyin } from "pinyin-pro";
-import { MICRO, WORD_INDEX, ALL_ZH, selfKnown } from "../src/data/bot/curriculum.js";
+import { MICRO, WORD_INDEX, ALL_ZH, selfKnown, PROPER } from "../src/data/bot/curriculum.js";
 import { HSK30_L1_FORMS, HSK30_L1_DEFERRED, hskTokenizable } from "../src/data/bot/hsk30_l1.js";
 import { POOLS } from "../src/data/bot/copy.js";
 import { lessonV5, commonAllowed, tokenizeZh, slotDiff, negVariant } from "../src/content.js";
@@ -219,6 +219,8 @@ MICRO.forEach((m, idx) => {
   const ord = lessonOrder(), pos = ord.indexOf(id);
   const preIds = new Set(ord.slice(0, pos + 1));
   const pre = new Set(MICRO.filter((x) => preIds.has(x.id)).flatMap((x) => x.words.map((w) => w[0])));
+  // flow v8: PROPER (имена каста/города) — в i+1-горизонте диалога с первого урока.
+  for (const [zh] of PROPER) pre.add(zh);
   const pmax = Math.max(1, ...[...pre].map((w) => w.length));
   const joined = lines.map((l) => l.zh).join("");
   if (!joined.includes(m.title_zh)) err("7.12", `${id}: title не в диалоге`);
