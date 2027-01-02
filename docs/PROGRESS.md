@@ -1,6 +1,46 @@
 # PROGRESS — flow v8 (полный силлабус HSK1 + каст-диалоги + планы с гарантией покрытия)
 
-## ⛔ HANDOFF (сессия 2027-01-01, Блоки 4+5 завершены; дальше Блок 7)
+## ⛔ HANDOFF (сессия 2027-01-02, БЛОКИ 1–8 ЗАВЕРШЕНЫ, worktree чист)
+
+**flow v8 ПОЛНОСТЬЮ ГОТОВ.** Все 8 блоков завершены и закоммичены (HEAD =
+финальный коммит «flow v8: full HSK1 syllabus + cast-based event dialogues +
+coverage-guaranteed plans»). **PUSH НЕ ДЕЛАЛСЯ** — только по явной команде
+пользователя; когда будет явная команда: `git push origin main`.
+Приёмка (конец Блока 8): `npm run typecheck && npm run content:build &&
+npm run validate && npm run tts && npm run test && npm run smoke` →
+tsc 0, уроков 51, слов 381, TTS total=1094 fail=0 orphans=0, UNIT OK,
+SMOKE OK. Числа: 51 микроурок/15 тем; 374 curriculum-слова (381 =
+words+PROPER по validate); hsk30_l1 506/506 форм (deferred=102); аудио
+1094 mp3; components 270/309 = 87.4%; placement_bank 48; goal_packs
+60 пакетов/180 слов; audit 127 находок → 96✅/25⏭/6❌ (docs/AUDIT.md,
+раздел «Аудит flow v8»).
+Дальше (Этап 2/3 ROADMAP): HSK 2 (база до 1272 слов) + синхронный веб с
+личным кабинетом. Деплой на VPS — отдельный workflow по явному запросу
+(память project/server_deployment).
+
+### Коммиты flow v8 (main)
+- `9c4c0bc` — Блок 1 (plan v8, каст, инфраструктура).
+- `0972116` — Блок 2 (batch1/5), `d4e200b` — batch3, `669a260` — batch4,
+  `1cf328a` — batch5 → БЛОК 2 ЗАВЕРШЁН (51/51 каст-диалогов).
+- `7dfc541` — Блок 6 (TTS по хэшу, 1092 клипа, [7.17] закрыт).
+- `752944e` — docs: PROGRESS (Блок 6 TTS готов, HANDOFF: дальше Блок 3).
+- `a90c41b` — Блок 3 (fast-mode FSM + юниты, PILOT v8).
+- `c181d81` → `d00920f` — Блок 4 (contrast+freq_err 51/51, components
+  270/309, drill-рециклинг 34 override, валидатор 7.5).
+- `a87c3bf` — Блок 5 (валидатор 5.1–5.8).
+- `8931dde` — Блок 7 (AI-аудит 51 урока, 127 находок → 96✅/25⏭/6❌,
+  docs/AUDIT.md раздел flow v8).
+- финальный — Блок 8 (доки v8 + FINAL_REPORT + 10 live-test).
+
+### Быстрые напоминания (для следующих циклов)
+- Приёмка: `npm run typecheck && npm run content:build && npm run validate
+  && npm run tts && npm run test && npm run smoke`.
+- ПРАВКИ ТЕКСТОВ С АУДИО → `npm run tts` (skip по хэшу: неизменённые
+  реплики не перегенерируются).
+- Пилоты: `npm run docs:gen` → docs/PILOT.md + docs/SCHEMA_example.json.
+- Аудит GigaChat (scripts/audit.ts) — ПУСКАТЬ ТОЛЬКО ПО ЗАПРОСУ; результаты
+  v8: docs/AUDIT.md (раздел flow v8) + .qwen/tmp/audit_v8/ (источники).
+- Ловушки i+1/валидатора — ниже, в «ЛОВУШКИ (не переоткрывай)».
 
 **Готово (закоммичено, worktree чист):**
 - Блок 1 — завершён (commit `9c4c0bc`).
@@ -106,16 +146,14 @@
   «yī wèi»→«yí wèi» (сандхи 一 перед 4-м тоном). Приёмка: content:build 51
   (идемпотентно), tsc 0, validate 0, UNIT OK, SMOKE OK.
 
-**Осталось:** 7 (AI-аудит → AUDIT.md), 8 (доки + FINAL_REPORT 10 live-test +
-final commit + push). validate: 0 ошибок.
+**Осталось:** НИЧЕГО — Блоки 1–8 завершены (см. HANDOFF сверху). Push —
+только по явной команде. Дальше — Этап 2/3 ROADMAP (HSK 2, веб) по запросу.
 
-**Точные следующие команды:**
-1. Блок 7: AI-аудит (GigaChat) батчами 5–10 → docs/AUDIT.md (блокеры/majors
-   чиним сразу: validate 0 + TTS по хэшу + коммит). Коммит.
-2. Блок 8: доки (METHODOLOGY/USER_FLOW/README/PROGRESS) + docs/FINAL_REPORT.md
-   (10 live-test) + финальный коммит
-   "flow v8: full HSK1 syllabus + cast-based event dialogues +
-   coverage-guaranteed plans" + git push origin main.
+**Точные следующие команды (если продолжать):**
+1. По явному запросу пользователя: `git push origin main`.
+2. Этап 2 (по запросу): HSK 2 — силлабус, диалоги, валидатор под 1272 слов.
+3. Деплой VPS — отдельный workflow по явному запросу (память
+   project/server_deployment).
 
 **НЕЗАКОММИЧЕННОГО НЕТ** (worktree чист).
 
@@ -444,20 +482,42 @@ content:build 51 (идемпотентно), tsc 0, validate 0, UNIT OK, SMOKE O
       ПРОГРЕСС: конвейер+TTS ГОТОВ (commit `7dfc541`: 1092 клипа, [7.17]
       закрыт); пилоты — после Блока 3 (fast-урок), validate 0 — после Блока
       4 ([7.15] 68.6%) / Блока 5 (валидатор 5.1–5.8).
-- [ ] Блок 7. AI-аудит всех уроков батчами 5–10 (GigaChat), рубрика:
+- [x] Блок 7. AI-аудит всех уроков батчами 5–10 (GigaChat), рубрика:
       содержательность, естественность («носитель так скажет?»),
       продолжительность (факты каста), рециклинг-видимость, полезность
       заданий, «объясни маме», идиоматичность переводов, нарастание сложности,
       бюджет, персонализация → docs/AUDIT.md (урок|severity|проблема|фикс);
       blocker/major чиним сразу (validate 0 + TTS по хэшу + коммит), minor —
       быстрые. Коммит.
-- [ ] Блок 8. Доки: METHODOLOGY (каст+событийный диалог, fast-track
+      ПРОГРЕСС: ГОТОВ (2027-01-02, commit `8931dde`). Метод: 4 ручных
+      ревизионных слайса (review_1..4.md, 107 находок) + GigaChat
+      (findings_merged.json, 23) → 130 строк, 3 дубля L04e на границе R1/R2 →
+      **127 уникальных** (blocker 6 / major 36 / minor 80 / info 5) →
+      ✅ 96 применено / ⏭ 25 отложено (i+1-горизонт, принуждение [7.4]/[7.12],
+      exemption, дизайн) / ❌ 6 ложных (системная «self-бот дублирует роль» и
+      др. — вердикты в AUDIT.md «Системные вердикты»). По батчам:
+      A L01a–L04e 33 → 24✅/8⏭/1❌; B L05a–L08d 23 → 16✅/6⏭/1❌;
+      C L08d–L11a 36 → 28✅/7⏭/1❌; D L11b–L15a 35 → 28✅/4⏭/3❌. Ключевые
+      фиксы: L09a blocker (李明 «я школьник» → младший брат), L10b blocker
+      (香蕉也大), L12b swap repl.4/8 (самопротиворечие 冷), L13b SELF
+      别喝茶 (+валидатор [4.5] 别), L14a женский род везде, вырожденные
+      drill slot==builder (DRILL_OVERRIDES: L01a/L01b/L07b/L10c/L12b/L13b),
+      глоссы 渴/病/送/着, 可/可以, инверсии bad_ru, имена «Ли Минь/Ли
+      Миня», [7.14] балансировка (+18 hanzi stage-2: 4.48→4.53→3.86).
+      docs/AUDIT.md — раздел «Аудит flow v8» (таблица по урокам + системные
+      вердикты + код-фиксы). Приёмка: tsc 0, VALIDATE OK 51/381, TTS
+      total=1094 сирот 0, UNIT OK, SMOKE OK.
+- [x] Блок 8. Доки: METHODOLOGY (каст+событийный диалог, fast-track
       покрытие, контрастные пары, частые ошибки), USER_FLOW, README
       (/plan /tones /help /reset /notifications, пакеты, режимы), PROGRESS;
       docs/FINAL_REPORT.md (результаты по блокам, числа силлабуса из данных,
       найдено/исправлено, minor/отложено, 10 live-test пунктов). Финальный
       коммит **"flow v8: full HSK1 syllabus + cast-based event dialogues +
       coverage-guaranteed plans"** + git push origin main.
+      ПРОГРЕСС: ГОТОВ (2027-01-02). README/METHODOLOGY/USER_FLOW/ROADMAP/
+      FINAL_REPORT синхронизированы с v8; `npm run docs:gen` (PILOT.md +
+      SCHEMA_example.json). **PUSH НЕ ДЕЛАЛСЯ** — только по явной команде
+      пользователя (worktree чист, HEAD = финальный коммит).
 
 ## Журнал решений v8
 

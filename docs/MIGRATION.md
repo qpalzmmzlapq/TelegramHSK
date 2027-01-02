@@ -1,6 +1,21 @@
-# MIGRATION — схема БД v6 и переразбиение 71 → 49 → 48 микроуроков
+# MIGRATION — схема БД v7 и переразбиение 71 → 49 → 48 → 51 микроуроков
 
-## v6 (актуальная)
+## v7 (актуальная)
+
+`PRAGMA user_version = 7`. Миграция v6→v7 выполняется при старте (`src/db.ts`),
+идемпотентно:
+- `users.plan_json` переписывается в **план v8** (flow v8): `{version:8,
+  order: [51 id в порядке MICRO], modes: {microId: "full"|"fast"} (все full),
+  skips, pacing{lessons_per_day, review_density}, goal_pack, packs_shown,
+  rationale, source:"canonical"}`. order пополняется до 51 микро (гарантия
+  покрытия), modes инициализируются full, чужие skips отбрасываются,
+  pacing/goal_pack/packs_shown сохраняются; битый план пересоберётся на лету.
+- Режимы (fast) назначаются только placement-тестом (`provenMicros`), не
+  миграцией.
+- `progress`, `completed`, SRS и `answers_log` НЕ трогаются; схемы таблиц не
+  менялись.
+
+## v6 (история)
 
 `PRAGMA user_version = 6`. Миграция v5→v6 выполняется при старте (`src/db.ts`),
 идемпотентно:
