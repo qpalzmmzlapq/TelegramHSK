@@ -409,7 +409,7 @@ MICRO.forEach((m, idx) => {
   }
   if (t1.a_zh === t2.a_zh) err("7.13", `${id}: ходы одинаковы`);
   // 3.3: ход 2 — отрицание/вопрос (polarity)
-  if (!/(不|没|吗|呢|？|\?)/.test(t2.a_zh) && t2.prompt_ru !== t1.prompt_ru && !/вопрос|отриц/i.test(t2.prompt_ru)) err("4.5", `${id}: ход 2 не отрицание и не вопрос (эвристика)`);
+  if (!/(不|没|别|吗|呢|？|\?)/.test(t2.a_zh) && t2.prompt_ru !== t1.prompt_ru && !/вопрос|отриц/i.test(t2.prompt_ru)) err("4.5", `${id}: ход 2 не отрицание и не вопрос (эвристика)`);
   // компоненты
   for (const w of v.words) {
     if (!w.components.length) err("7.15", `${id}: нет компонентов у ${w.zh}`);

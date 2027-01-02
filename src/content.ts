@@ -248,6 +248,8 @@ function interleaveStep(base: string[], microIdx: number, allowed: Set<string>, 
 // предыдущего урока не сочетаются с заголовком в 1-слотовом шаге — авто-шаг
 // рециклирует более ранние слова (см. DRILL_RECYCLE_EXEMPT в validate.ts).
 const DRILL_OVERRIDES: Record<string, { tokens: string[]; kind: "slot" | "transform" }[]> = {
+  L01a: [{ tokens: ["你", "好"], kind: "slot" }, { tokens: ["你", "好", "吗"], kind: "transform" }],
+  L01b: [{ tokens: ["你", "好", "吗"], kind: "slot" }, { tokens: ["不", "好", "吗"], kind: "transform" }],
   L01c: [{ tokens: ["没关系", "吧"], kind: "slot" }, { tokens: ["没关系", "吗"], kind: "transform" }],
   L02a: [{ tokens: ["您", "好"], kind: "slot" }, { tokens: ["您", "好", "吗"], kind: "transform" }],
   L02b: [{ tokens: ["他", "高兴"], kind: "slot" }, { tokens: ["他", "不", "高兴"], kind: "transform" }],
@@ -258,9 +260,10 @@ const DRILL_OVERRIDES: Record<string, { tokens: string[]; kind: "slot" | "transf
   L04c: [{ tokens: ["爸爸", "三", "岁"], kind: "slot" }, { tokens: ["爸爸", "三", "岁", "吗"], kind: "transform" }],
   L05b: [{ tokens: ["今天", "三", "月"], kind: "slot" }, { tokens: ["今天", "三", "月", "吗"], kind: "transform" }],
   L06a: [{ tokens: ["我", "想", "说话"], kind: "slot" }, { tokens: ["我", "不", "想", "说话"], kind: "transform" }],
-  L06b: [{ tokens: ["你", "电话", "是", "多少"], kind: "slot" }, { tokens: ["我", "电话", "是", "多少"], kind: "transform" }],
-  L06c: [{ tokens: ["我", "知道", "多少"], kind: "slot" }, { tokens: ["我", "知道", "多少", "吗"], kind: "transform" }],
+  L06b: [{ tokens: ["你", "的", "电话", "是", "一二三"], kind: "slot" }, { tokens: ["你", "的", "电话", "不", "是", "一二三"], kind: "transform" }],
+  L06c: [{ tokens: ["我", "知道", "多少"], kind: "slot" }, { tokens: ["我", "知道", "吗"], kind: "transform" }],
   L07a: [{ tokens: ["现在", "唱", "歌"], kind: "slot" }, { tokens: ["现在", "不", "唱", "歌"], kind: "transform" }],
+  L07b: [{ tokens: ["我", "现在", "很", "好"], kind: "slot" }, { tokens: ["我", "现在", "不", "好"], kind: "transform" }],
   L07c: [{ tokens: ["早上", "上班"], kind: "slot" }, { tokens: ["早上", "不", "上班"], kind: "transform" }],
   L07d: [{ tokens: ["晚上", "睡觉", "呢"], kind: "slot" }, { tokens: ["晚上", "睡觉", "吗"], kind: "transform" }],
   L08a: [{ tokens: ["我", "在", "公司"], kind: "slot" }, { tokens: ["我", "不", "在", "公司"], kind: "transform" }],
@@ -269,6 +272,7 @@ const DRILL_OVERRIDES: Record<string, { tokens: string[]; kind: "slot" | "transf
   L09b: [{ tokens: ["第", "一", "个", "小学生"], kind: "slot" }, { tokens: ["第", "一", "个", "小学生", "吗"], kind: "transform" }],
   L10a: [{ tokens: ["课", "很", "便宜"], kind: "slot" }, { tokens: ["课", "不", "便宜"], kind: "transform" }],
   L10b: [{ tokens: ["苹果", "便宜"], kind: "slot" }, { tokens: ["苹果", "不", "便宜"], kind: "transform" }],
+  L10c: [{ tokens: ["这", "件", "衣服", "大"], kind: "slot" }, { tokens: ["这", "件", "衣服", "大", "吗"], kind: "transform" }],
   L10d: [{ tokens: ["这些", "苹果", "小"], kind: "slot" }, { tokens: ["这些", "苹果", "不", "小"], kind: "transform" }],
   L10e: [{ tokens: ["有些", "比", "我", "高"], kind: "slot" }, { tokens: ["有些", "比", "我", "高", "吗"], kind: "transform" }],
   L10f: [{ tokens: ["这个", "最", "干净"], kind: "slot" }, { tokens: ["这个", "最", "干净", "吗"], kind: "transform" }],
@@ -429,7 +433,7 @@ function skeletonOf(a: string, m: { words: W[] }): string {
 export interface SelfOverride { a_zh: string; a_ru: string; accepts: string[]; a2_zh?: string; a2_ru?: string }
 const SELF_OVERRIDES: Record<string, SelfOverride> = {
   L01a: { a_zh: "你好，谢谢", a_ru: "Привет, спасибо", accepts: ["你好谢谢", "谢谢你", "你好", "谢谢"], a2_zh: "你好吗", a2_ru: "Как дела?" },
-  L01b: { a_zh: "你好吗", a_ru: "Как дела?", accepts: ["你好吗", "你，好吗", "你好"], a2_zh: "你认识吗", a2_ru: "Мы знакомы?" },
+  L01b: { a_zh: "你好吗", a_ru: "Как дела?", accepts: ["你好吗", "你，好吗", "你好"], a2_zh: "你认识吗", a2_ru: "Ты её знаешь?" },
   L01c: { a_zh: "好吧", a_ru: "Ладно", accepts: ["好吧", "好吧，谢谢", "好", "你好"] , a2_zh: "不好吧", a2_ru: "Не очень" },
 
   L02c: { a_zh: "你叫什么名字", a_ru: "Как тебя зовут?", accepts: ["你叫什么名字", "你叫什么", "您叫什么名字", "你叫什么名字吗"], a2_zh: "你很高兴吗", a2_ru: "Ты рад?" },
@@ -446,7 +450,7 @@ const SELF_OVERRIDES: Record<string, SelfOverride> = {
   L03a: { a_zh: "我是中国人", a_ru: "Я китаец", accepts: ["我是中国人", "我不是中国人"], a2_zh: "我不是中国人", a2_ru: "Я не китаец" },
   L04a: { a_zh: "我有家", a_ru: "У меня есть семья", accepts: ["我有家", "我没有家"], a2_zh: "我没有家", a2_ru: "У меня нет семьи" },
   L04d: { a_zh: "我有五个", a_ru: "У меня пять", accepts: ["我有五个", "我没有五个"], a2_zh: "我没有五个", a2_ru: "У меня нет пяти" },
-  L04e: { a_zh: "我有两个孩子", a_ru: "У меня двое детей", accepts: ["我有两个孩子", "我没有两个孩子"], a2_zh: "我没有两个孩子", a2_ru: "У меня нет детей" },
+  L04e: { a_zh: "我有两个孩子", a_ru: "У меня двое детей", accepts: ["我有两个孩子", "我没有两个孩子"], a2_zh: "我没有两个孩子", a2_ru: "У меня нет двух детей" },
   L05c: { a_zh: "我会说汉语", a_ru: "Я умею говорить по-китайски", accepts: ["我会说汉语", "我不会说汉语"], a2_zh: "我不会说汉语", a2_ru: "Я не умею говорить по-китайски" },
   L06a: { a_zh: "我想打电话", a_ru: "Я хочу позвонить", accepts: ["我想打电话", "我不想打电话"], a2_zh: "我不想打电话", a2_ru: "Я не хочу звонить" },
   L06c: { a_zh: "我知道", a_ru: "Я знаю", accepts: ["我知道", "我不知道"], a2_zh: "我不知道", a2_ru: "Я не знаю" },
@@ -463,11 +467,11 @@ const SELF_OVERRIDES: Record<string, SelfOverride> = {
   L12a: { a_zh: "现在下雨了", a_ru: "Сейчас идёт дождь", accepts: ["现在下雨了", "现在没有下雨"], a2_zh: "现在没有下雨", a2_ru: "Сейчас не идёт дождь" },
   L12c: { a_zh: "太好吃了", a_ru: "Слишком вкусно!", accepts: ["太好吃了", "不太好吃"], a2_zh: "不太好吃", a2_ru: "Не очень вкусно" },
   L13a: { a_zh: "我可以喝水", a_ru: "Можно мне воды?", accepts: ["我可以喝水", "我可以不喝水"], a2_zh: "我可以不喝水", a2_ru: "Я могу не пить" },
-  L13b: { a_zh: "喝一下茶", a_ru: "Выпей чаю", accepts: ["喝一下茶", "不喝一下茶"], a2_zh: "不喝一下茶", a2_ru: "Не пей чаю" },
+  L13b: { a_zh: "喝一下茶", a_ru: "Выпей чаю", accepts: ["喝一下茶", "喝一下茶吗"], a2_zh: "别喝茶", a2_ru: "Не пей чай!" },
   L13c: { a_zh: "我给他水", a_ru: "Я даю ему воду", accepts: ["我给他水", "我不给他水"], a2_zh: "我不给他水", a2_ru: "Я не даю ему воду" },
-  L14a: { a_zh: "我坐了飞机", a_ru: "Я полетел на самолёте", accepts: ["我坐了飞机", "我没有坐飞机"], a2_zh: "我没有坐飞机", a2_ru: "Я не летал на самолёте" },
+  L14a: { a_zh: "我坐了飞机", a_ru: "Я полетела на самолёте", accepts: ["我坐了飞机", "我没有坐飞机"], a2_zh: "我没有坐飞机", a2_ru: "Я не летала на самолёте" },
   L14c: { a_zh: "我们都来了", a_ru: "Мы все пришли", accepts: ["我们都来了", "我们都没有来"], a2_zh: "我们都没有来", a2_ru: "Мы не пришли" },
-  L15a: { a_zh: "我也坐车", a_ru: "Я тоже на машине", accepts: ["我也坐车", "我也不坐车"], a2_zh: "我也不坐车", a2_ru: "Я тоже не на машине" },
+  L15a: { a_zh: "我也坐车", a_ru: "Я тоже на автобусе", accepts: ["我也坐车", "我也不坐车"], a2_zh: "我也不坐车", a2_ru: "Я тоже не на автобусе" },
   L10b: { a_zh: "苹果怎么样", a_ru: "Как тебе яблоко?", accepts: ["苹果怎么样", "苹果好不好", "苹果呢"] , a2_zh: "苹果好不好", a2_ru: "Яблоко хорошее?" },
 
   L10e: { a_zh: "他比我高", a_ru: "Он выше меня", accepts: ["他比我高", "他比我高吗", "她比我高", "他比我快"], a2_zh: "他比我高吗", a2_ru: "Он выше меня?" },
@@ -475,7 +479,7 @@ const SELF_OVERRIDES: Record<string, SelfOverride> = {
   L10g: { a_zh: "这个更好", a_ru: "Это лучше", accepts: ["这个更好", "这个更好吗", "那个更好", "这个更大"], a2_zh: "这个更好吗", a2_ru: "Это лучше?" },
 
   L03b: { a_zh: "我的老师", a_ru: "Мой учитель", accepts: ["我的老师", "我的同学", "我的男朋友", "我的女朋友"] },
-  L04b: { a_zh: "我有家人", a_ru: "У меня есть семья", accepts: ["我有家人", "我没有家人", "我有爸爸", "我有妈妈", "我有哥哥", "我有妹妹"] , a2_zh: "我没有家人", a2_ru: "У меня нет семьи" },
+  L04b: { a_zh: "我有家人", a_ru: "У меня есть семья", accepts: ["我有家人", "我没有家人", "我有爸爸", "我有妈妈", "我有哥哥", "我有妹妹"] , a2_zh: "北京没有家人", a2_ru: "В Пекине у меня нет родственников" },
 
 };
 
